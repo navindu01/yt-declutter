@@ -102,6 +102,7 @@
     resetAll() {
       this.lockedVideoId = null;
       this.lockedIsLive = false;
+      this.singleVideoId = null;
       this.trackedVideoId = null;
       this.timeInitialized = false;
       this.lastObservedTimeMs = 0;
@@ -115,7 +116,31 @@
     unlockCurrentVideo() {
       this.lockedVideoId = null;
       this.lockedIsLive = false;
+      this.singleVideoId = null;
       this.lockedResumeTimeMs = 0;
+    }
+
+    startSingleVideoMode(videoId, isLive) {
+      if (!videoId) return;
+      const changed = videoId !== this.lockedVideoId;
+      this.singleVideoId = videoId;
+      this.lockedVideoId = videoId;
+      this.lockedIsLive = Boolean(isLive);
+      if (changed) {
+        this.lockedResumeTimeMs = 0;
+      }
+      if (videoId !== this.trackedVideoId) {
+        this.trackedVideoId = null;
+        this.timeInitialized = false;
+      }
+    }
+
+    isSingleVideoActive() {
+      return Boolean(this.singleVideoId);
+    }
+
+    getSingleVideoId() {
+      return this.singleVideoId;
     }
 
     isLocked() {
@@ -157,8 +182,12 @@
     }
 
     onPlaybackEnded(currentVideoId) {
-      if (!this.isLocked()) return false;
-      if (!currentVideoId || this.lockedVideoId === currentVideoId) {
+      if (!this.isLocked() && !this.isSingleVideoActive()) return false;
+      const matchesLock =
+        this.isLocked() && (!currentVideoId || this.lockedVideoId === currentVideoId);
+      const matchesSingle =
+        this.isSingleVideoActive() && (!currentVideoId || this.singleVideoId === currentVideoId);
+      if (matchesLock || matchesSingle) {
         this.unlockCurrentVideo();
         return true;
       }
@@ -194,7 +223,7 @@
 
     serializeState(nowEpochMs, windowMinutes) {
       this.pruneExpiredSkips(nowEpochMs, windowMinutesToMs(windowMinutes));
-      if (!this.isLocked() && this.skipTimestampsMs.length === 0) {
+      if (!this.isLocked() && !this.isSingleVideoActive() && this.skipTimestampsMs.length === 0) {
         return "";
       }
       const resumeMs =
@@ -208,7 +237,7 @@
         Math.trunc(nowEpochMs),
         this.lockedVideoId || "",
         this.lockedIsLive ? "1" : "0",
-        "",
+        this.singleVideoId || "",
         this.skipTimestampsMs.join(","),
         Math.max(0, Math.trunc(resumeMs)),
       ].join("|");
@@ -228,6 +257,9 @@
       if (parts[2]) {
         this.lockedVideoId = parts[2];
         this.lockedIsLive = parts[3] === "1";
+      }
+      if (parts[4]) {
+        this.singleVideoId = parts[4];
       }
       const windowMs = windowMinutesToMs(windowMinutes);
       this.skipTimestampsMs = [];
@@ -398,9 +430,57 @@
   // ============================================================================
 
   const GHOST_HISTORY_STORAGE_KEY = "ytDeclutterGhostHistory";
+  const GHOST_CHANNELS_STORAGE_KEY = "ytDeclutterGhostChannels";
   const GHOST_TIMER_STORAGE_KEY = "ytDeclutterGhostUntilMs";
   const CLASS_STATE_LOCAL_KEY = "__yt_declutter_class_state_v2__";
   const MAX_GHOST_HISTORY = 100;
+
+  function sanitizeGhostChannels(raw) {
+    if (!Array.isArray(raw)) return [];
+    const clean = [];
+    const seen = new Set();
+    for (const item of raw) {
+      if (!item || typeof item !== "object") continue;
+      const handle = typeof item.handle === "string" ? item.handle.trim() : "";
+      const name = typeof item.name === "string" ? item.name.trim() : "";
+      const key = (handle || name).toLowerCase();
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      clean.push({ name: name || handle, handle });
+    }
+    return clean;
+  }
+
+  function upsertGhostChannel(existingList, channel) {
+    const list = sanitizeGhostChannels(existingList);
+    if (!channel) return list;
+    const handle = typeof channel.handle === "string" ? channel.handle.trim() : "";
+    const name = typeof channel.name === "string" ? channel.name.trim() : "";
+    const key = (handle || name).toLowerCase();
+    if (!key) return list;
+    const filtered = list.filter((c) => (c.handle || c.name).toLowerCase() !== key);
+    return [{ name: name || handle, handle }, ...filtered];
+  }
+
+  function removeGhostChannel(existingList, keyOrHandle) {
+    const target = (keyOrHandle || "").trim().toLowerCase();
+    if (!target) return sanitizeGhostChannels(existingList);
+    return sanitizeGhostChannels(existingList).filter(
+      (c) => c.handle.toLowerCase() !== target && c.name.toLowerCase() !== target
+    );
+  }
+
+  function matchesGhostChannel(channels, channelName, channelHandle) {
+    const list = sanitizeGhostChannels(channels);
+    if (!list.length) return false;
+    const n = (channelName || "").trim().toLowerCase();
+    const h = (channelHandle || "").trim().toLowerCase();
+    return list.some(
+      (c) =>
+        (h && c.handle && c.handle.toLowerCase() === h) ||
+        (n && c.name && c.name.toLowerCase() === n)
+    );
+  }
 
   function sanitizeGhostHistory(raw) {
     if (!Array.isArray(raw)) return [];
@@ -482,6 +562,7 @@
     DecisionType,
     ClassModeEngine,
     GHOST_HISTORY_STORAGE_KEY,
+    GHOST_CHANNELS_STORAGE_KEY,
     GHOST_TIMER_STORAGE_KEY,
     CLASS_STATE_LOCAL_KEY,
     MAX_GHOST_HISTORY,
@@ -497,6 +578,10 @@
     isRegularVideoCompleted,
     sanitizeGhostHistory,
     upsertGhostHistoryEntry,
+    sanitizeGhostChannels,
+    upsertGhostChannel,
+    removeGhostChannel,
+    matchesGhostChannel,
     formatDurationShort,
     extractVideoIdFromUrl,
   };

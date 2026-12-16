@@ -113,12 +113,24 @@
         </div>
       </div>
       <div class="ghost-scrim" hidden>
-        <div class="pal ghost-pal" role="dialog" aria-label="ghost watch history">
+        <div class="pal ghost-pal" role="dialog" aria-label="ghost mode panel">
           <label class="bar">
             <kbd>ghost</kbd>
             <input class="ghost-input" spellcheck="false" autocomplete="off" placeholder="filter private ghost history…" />
             <span class="esc">esc</span>
           </label>
+          <div class="ghost-controls">
+            <div class="ghost-tabs">
+              <button type="button" class="gtab on" data-gtab="history">history</button>
+              <button type="button" class="gtab" data-gtab="channels">auto-ghost channels</button>
+            </div>
+            <div class="ghost-timers">
+              <button type="button" class="tchip" data-gtimer="15">15m</button>
+              <button type="button" class="tchip" data-gtimer="30">30m</button>
+              <button type="button" class="tchip" data-gtimer="60">60m</button>
+              <button type="button" class="tchip" data-gch-cur hidden></button>
+            </div>
+          </div>
           <div class="list ghost-list"></div>
           <div class="ghost-foot">
             <span class="ghost-meta">on-device only</span>
@@ -149,6 +161,9 @@
     const ghostMeta = $(".ghost-meta");
     const ghostToggleBtn = $("[data-ghost-toggle]");
     const ghostClearBtn = $("[data-ghost-clear]");
+    const ghostTabs = Array.from(shadow.querySelectorAll("[data-gtab]"));
+    const ghostTimerBtns = Array.from(shadow.querySelectorAll("[data-gtimer]"));
+    const ghostCurChannelBtn = $("[data-gch-cur]");
 
     // Keep wheel scrolling inside the search modal when open
     scrim.addEventListener(
@@ -541,8 +556,10 @@
       if (e.target === scrim) close();
     });
 
-    // ---------- Ghost History Modal & Mode Status Badges ----------
+    // ---------- Ghost Modal (History + Timed Sessions + Auto-Ghost Channels) ----------
     let ghostHistoryEntries = [];
+    let ghostChannelEntries = [];
+    let ghostTab = "history";
     let clearArmed = false;
 
     function formatShortTime(ms) {
@@ -554,6 +571,73 @@
 
     function drawGhostHistory() {
       const q = (ghostInput.value || "").trim().toLowerCase();
+      const s = deps.getSettings();
+      const st = (deps.getModeStatus && deps.getModeStatus()) || {};
+
+      for (const tabBtn of ghostTabs) {
+        tabBtn.classList.toggle("on", tabBtn.dataset.gtab === ghostTab);
+      }
+
+      for (const tBtn of ghostTimerBtns) {
+        const isActiveTimer = s.ghostMode && s.ghostTimer === tBtn.dataset.gtimer && st.ghostRemainingMin > 0;
+        tBtn.classList.toggle("on", isActiveTimer);
+      }
+
+      const curCh = deps.getCurrentChannel ? deps.getCurrentChannel() : null;
+      if (curCh && (curCh.name || curCh.handle)) {
+        const modesApi = root.YTDeclutter && root.YTDeclutter.modes;
+        const already =
+          modesApi && modesApi.matchesGhostChannel(ghostChannelEntries, curCh.name, curCh.handle);
+        ghostCurChannelBtn.hidden = false;
+        ghostCurChannelBtn.classList.toggle("on", Boolean(already));
+        ghostCurChannelBtn.textContent = already
+          ? `✓ ${curCh.handle || curCh.name}`
+          : `+ ${curCh.handle || curCh.name}`;
+        ghostCurChannelBtn.title = already
+          ? "Remove channel from auto-ghost list"
+          : "Auto-ghost all videos from this channel";
+      } else {
+        ghostCurChannelBtn.hidden = true;
+      }
+
+      ghostToggleBtn.textContent = s.ghostMode ? "turn ghost off" : "turn ghost on";
+
+      if (ghostTab === "channels") {
+        ghostInput.placeholder = "filter auto-ghost channels…";
+        ghostClearBtn.hidden = true;
+        const filtered = ghostChannelEntries.filter((c) => {
+          if (!q) return true;
+          return (
+            (c.name && c.name.toLowerCase().includes(q)) ||
+            (c.handle && c.handle.toLowerCase().includes(q))
+          );
+        });
+        ghostMeta.textContent = `${ghostChannelEntries.length} auto-ghost ${
+          ghostChannelEntries.length === 1 ? "channel" : "channels"
+        }`;
+        if (!filtered.length) {
+          ghostList.innerHTML = `<div class="ghost-empty">${
+            q
+              ? `no auto-ghost channels matching “${esc(q)}”`
+              : "no auto-ghost channels yet — open a video or channel and click + above"
+          }</div>`;
+          return;
+        }
+        ghostList.innerHTML = filtered
+          .map(
+            (ch) => `<div class="it gh" data-gch-nav="${esc(ch.handle || "")}">
+            <span class="gh-body">
+              <span class="gh-title">${esc(ch.name)}</span>
+              ${ch.handle ? `<span class="gh-sub">${esc(ch.handle)}</span>` : ""}
+            </span>
+            <button type="button" class="rm" data-gch-del="${esc(ch.handle || ch.name)}" title="remove">×</button>
+          </div>`
+          )
+          .join("");
+        return;
+      }
+
+      ghostInput.placeholder = "filter private ghost history…";
       const filtered = ghostHistoryEntries.filter((e) => {
         if (!q) return true;
         return (
@@ -563,8 +647,6 @@
         );
       });
 
-      const s = deps.getSettings();
-      ghostToggleBtn.textContent = s.ghostMode ? "turn ghost off" : "turn ghost on";
       ghostClearBtn.hidden = ghostHistoryEntries.length === 0;
       ghostClearBtn.textContent = clearArmed ? "confirm clear?" : "clear history";
       ghostMeta.textContent = `${ghostHistoryEntries.length} ${
@@ -617,6 +699,9 @@
       if (deps.loadGhostHistory) {
         ghostHistoryEntries = await deps.loadGhostHistory();
       }
+      if (deps.loadGhostChannels) {
+        ghostChannelEntries = await deps.loadGhostChannels();
+      }
       drawGhostHistory();
       requestAnimationFrame(() => ghostInput.focus());
     }
@@ -626,6 +711,30 @@
       clearArmed = false;
       ghostInput.blur();
     }
+
+    for (const tabBtn of ghostTabs) {
+      tabBtn.addEventListener("click", () => {
+        ghostTab = tabBtn.dataset.gtab;
+        clearArmed = false;
+        drawGhostHistory();
+      });
+    }
+
+    for (const tBtn of ghostTimerBtns) {
+      tBtn.addEventListener("click", () => {
+        if (deps.startTimedGhost) {
+          deps.startTimedGhost(Number(tBtn.dataset.gtimer));
+        }
+        drawGhostHistory();
+      });
+    }
+
+    ghostCurChannelBtn.addEventListener("click", async () => {
+      if (deps.toggleCurrentGhostChannel) {
+        ghostChannelEntries = await deps.toggleCurrentGhostChannel();
+        drawGhostHistory();
+      }
+    });
 
     ghostInput.addEventListener("input", () => drawGhostHistory());
     ghostInput.addEventListener("keydown", (e) => {
@@ -640,6 +749,24 @@
     });
 
     ghostList.addEventListener("click", async (e) => {
+      const delChBtn = e.target.closest("[data-gch-del]");
+      if (delChBtn) {
+        e.stopPropagation();
+        if (deps.removeGhostChannel) {
+          ghostChannelEntries = await deps.removeGhostChannel(delChBtn.dataset.gchDel);
+        }
+        drawGhostHistory();
+        return;
+      }
+      const navChRow = e.target.closest("[data-gch-nav]");
+      if (navChRow) {
+        const handle = navChRow.dataset.gchNav;
+        if (handle && handle.startsWith("@")) {
+          closeGhostHistory();
+          deps.navigate(`/${handle}`);
+        }
+        return;
+      }
       const delBtn = e.target.closest("[data-ghost-del]");
       if (delBtn) {
         e.stopPropagation();
@@ -655,8 +782,12 @@
       const vid = row.dataset.ghostVid;
       const sec = Number(row.dataset.ghostPos) || 0;
       closeGhostHistory();
-      const url = sec >= 5 ? `/watch?v=${vid}&t=${sec}s` : `/watch?v=${vid}`;
-      deps.navigate(url);
+      if (deps.playVideoInGhost) {
+        deps.playVideoInGhost(vid, sec);
+      } else {
+        const url = sec >= 5 ? `/watch?v=${vid}&t=${sec}s` : `/watch?v=${vid}`;
+        deps.navigate(url);
+      }
     });
 
     ghostToggleBtn.addEventListener("click", () => {
@@ -862,6 +993,42 @@
       caret-color: var(--ytd-accent);
     }
     .ghost-pal .bar .ghost-input::placeholder { color: var(--ytd-ink-3); }
+    .ghost-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 18px;
+      border-bottom: 1px solid var(--ytd-line);
+      flex-wrap: wrap;
+    }
+    .ghost-tabs,
+    .ghost-timers {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .gtab,
+    .tchip {
+      all: unset;
+      cursor: pointer;
+      font: 400 11.5px/1 var(--ytd-sans);
+      color: var(--ytd-ink-3);
+      padding: 5px 8px;
+      border-radius: 5px;
+      transition: background-color 0.08s, color 0.08s;
+    }
+    .gtab:hover,
+    .tchip:hover {
+      color: var(--ytd-ink);
+      background: var(--ytd-hover);
+    }
+    .gtab.on,
+    .tchip.on {
+      color: var(--ytd-ink);
+      background: color-mix(in srgb, var(--ytd-ink) 12%, transparent);
+      font-weight: 500;
+    }
     .it.gh {
       min-height: 48px;
       padding: 8px 18px;

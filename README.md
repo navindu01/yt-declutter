@@ -46,26 +46,42 @@ A lightweight Manifest V3 browser extension to declutter and minimalize YouTube'
 - **Hide Channel Shorts**, **Hide Extra Tabs** (Store, Posts, Podcasts, Releases, Courses, Membership, Channels & merch shelves), and **Hide Channel Counts** (subscriber & video counts while keeping `@handle`).
 
 ### Ghost Mode (adapted from `morphytpatch`)
-- **Watch-history blocking** — dynamically blocks YouTube's `/api/stats/playback`, `/api/stats/watchtime`, `/ptracking`, `/api/stats/atr`, and `/youtubei/v1/log_event` pings via MV3 `declarativeNetRequest` while keeping your signed-in account intact.
-- **Timed sessions** — auto-disable Ghost Mode after `15m`, `30m`, or `60m`.
-- **Auto-Ghost Shorts & Search** — automatically applies per-tab Ghost protection when watching Shorts or videos opened from search results.
-- **On-device Ghost History** — stores private resume positions strictly in local extension storage; click the subtle `ghost` corner badge to search, resume, remove, or clear entries.
+- **Network-level watch & search history blocking** — blocks `/api/stats/playback`, `/api/stats/watchtime`, `/api/stats/delayplay`, `/api/stats/qoe`, `/api/stats/atr`, `/ptracking`, and `/youtubei/v1/log_event` across `*.youtube.com` (including `s.youtube.com`), and strips account credentials from `/youtubei/v1/search` & Shorts watch requests via MV3 `declarativeNetRequest` while keeping you signed in.
+- **Player button & 3-dot video menu** — quick Ghost toggle in the player control bar (right-click for history/timer/channels) and **"Play in Ghost mode"** in any video's 3-dot menu for per-video protection.
+- **Timed sessions (`15m / 30m / 60m`)**, **Auto-Ghost Shorts**, **Auto-Ghost from Search**, and **Auto-Ghost Channels** (save channels whose videos always open privately).
+- **On-device Ghost History** — stores private resume positions strictly locally; click the `ghost` corner badge or right-click the player Ghost button to search, resume, remove, or clear entries.
 
 ### Class Mode (adapted from `morphytpatch`)
-- **Video Completion Lock** — locks playback to the current video until finished (`>= 98%` or within `3s` of end, or stream ended; auto-unlocks on playback error) and persists lock/resume state across tab reloads.
-- **Rolling Forward-Skip Quota & Scrub-Ahead Lock** — blocks large forward seekbar scrubs (`> 65s`) and limits short forward skips to a configurable rolling quota (`0 / 2 / 3 / 5 / 10` skips per `5m / 10m / 15m / 30m` window) while keeping rewinding and re-watching free.
-- **Speed Cap & Hold-2x Block** — caps playback speed (`1x / 1.25x / 1.5x`) and blocks press-and-hold 2x fast-forward.
-- **Study Helpers** — Hide Distractions (Shorts, recommendations, comments, end cards, autoplay), Auto-Mute on start, and Auto-Enable Captions.
+- **Global & Single-Video Completion Lock** — lock playback via the popup, `Alt+Shift+C`, the in-player graduation-cap button, or **"Play in Class mode"** in any video's 3-dot menu until the video completes (`>= 98%` or within `3s` of end, or stream ended; auto-unlocks on error). Persists lock & resume timestamp across reloads.
+- **Fullscreen Focus Lock** — locks playback into a full-viewport study view until the video finishes, blocking navigation away.
+- **Rolling Forward-Skip Quota & Scrub-Ahead Lock** — blocks large seekbar scrubs (`> 65s`) and number-key (`0–9`) scrubbing, and enforces a rolling forward-skip quota (`0 / 2 / 3 / 5 / 10` per `5m / 10m / 15m / 30m` window) while keeping rewinding free.
+- **Speed Cap & Hold-2x Block** — caps playback speed (`1x / 1.25x / 1.5x`), blocks `Shift+>` speed-up past the cap, and blocks press-and-hold 2x fast-forward.
+- **Study Helpers** — Hide Distractions (blocks Shorts routes, hides recommendations, comments, end cards, disables autoplay), Auto-Mute on start, and Auto-Enable Captions.
 
 All settings sync via `chrome.storage.sync`, mirror to `localStorage` for flicker-free first paint at `document_start`, and apply **live** without reloading.
 
-## Install Locally (Chrome / Brave / Edge / Chromium)
+## Install
 
-1. Clone or download this repository.
-2. Open `chrome://extensions` in your browser.
-3. Enable **Developer mode** (top-right toggle).
-4. Click **Load unpacked** and select the cloned repository folder.
-5. Visit `https://www.youtube.com` and press `Ctrl+K` (`⌘K` on macOS) or click the **YT Declutter** toolbar icon.
+### Option 1: Download from Releases (Recommended)
+Grab the latest zip from the **[GitHub Releases](https://github.com/navindu01/yt-declutter/releases)** page:
+
+- **Chrome / Brave / Edge / Arc / Chromium** (`yt-declutter-chrome-v*.zip`):
+  1. Unzip the downloaded archive.
+  2. Open `chrome://extensions` and enable **Developer mode** (top-right toggle).
+  3. Click **Load unpacked** and select the unzipped folder.
+- **Firefox** (`yt-declutter-firefox-v*.zip`):
+  - For temporary testing: open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…**, and pick the `.zip` (or its `manifest.json`).
+  - The Firefox zip is also ready for direct upload to **addons.mozilla.org (AMO)**.
+
+### Option 2: Build Packages from Source
+
+```bash
+node scripts/package.mjs
+```
+
+This builds both `dist/yt-declutter-chrome-v*.zip` and `dist/yt-declutter-firefox-v*.zip` with zero external dependencies.
+
+See **[PRIVACY.md](PRIVACY.md)** for full details on permissions and local-only storage.
 
 ## Project Structure
 

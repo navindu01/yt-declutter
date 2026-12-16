@@ -1143,31 +1143,124 @@ html[data-ytd-enabled="true"][data-ytd-hide-channel-counts="true"] ytd-browse[pa
 }
 
 /* ==========================================================================
-   CLASS MODE — DISTRACTION-FREE STUDY FOCUS
+   CLASS MODE — DISTRACTION-FREE STUDY FOCUS & PLAYER / MENU CONTROLS
    ========================================================================== */
 
-html[data-ytd-enabled="true"][data-ytd-class-mode="true"][data-ytd-class-hide-distractions="true"] ytd-watch-flexy #secondary,
-html[data-ytd-enabled="true"][data-ytd-class-mode="true"][data-ytd-class-hide-distractions="true"] ytd-watch-flexy #comments,
-html[data-ytd-enabled="true"][data-ytd-class-mode="true"][data-ytd-class-hide-distractions="true"] ytd-watch-flexy ytd-comments#comments,
-html[data-ytd-enabled="true"][data-ytd-class-mode="true"][data-ytd-class-hide-distractions="true"] ytd-watch-flexy #chat-container,
-html[data-ytd-enabled="true"][data-ytd-class-mode="true"][data-ytd-class-hide-distractions="true"] .html5-video-player .ytp-ce-element,
-html[data-ytd-enabled="true"][data-ytd-class-mode="true"][data-ytd-class-hide-distractions="true"] .html5-video-player .ytp-endscreen-content,
-html[data-ytd-enabled="true"][data-ytd-class-mode="true"][data-ytd-class-hide-distractions="true"] .html5-video-player .ytp-videowall-still,
-html[data-ytd-enabled="true"][data-ytd-class-mode="true"][data-ytd-class-hide-distractions="true"] .html5-video-player .html5-endscreen,
-html[data-ytd-enabled="true"][data-ytd-class-mode="true"][data-ytd-class-hide-distractions="true"] .html5-video-player .ytp-autonav-endscreen-upnext-container,
-html[data-ytd-enabled="true"][data-ytd-class-mode="true"][data-ytd-class-hide-distractions="true"] [data-ytd-role="sidebar-shorts"],
-html[data-ytd-enabled="true"][data-ytd-class-mode="true"][data-ytd-class-hide-distractions="true"] ytd-reel-shelf-renderer,
-html[data-ytd-enabled="true"][data-ytd-class-mode="true"][data-ytd-class-hide-distractions="true"] ytd-rich-shelf-renderer[is-shorts],
-html[data-ytd-enabled="true"][data-ytd-class-mode="true"][data-ytd-class-hide-distractions="true"] grid-shelf-view-model:has(ytm-shorts-lockup-view-model) {
+html[data-ytd-enabled="true"][data-ytd-class-active="true"][data-ytd-class-hide-distractions="true"] ytd-watch-flexy #secondary,
+html[data-ytd-enabled="true"][data-ytd-class-active="true"][data-ytd-class-hide-distractions="true"] ytd-watch-flexy #comments,
+html[data-ytd-enabled="true"][data-ytd-class-active="true"][data-ytd-class-hide-distractions="true"] ytd-watch-flexy ytd-comments#comments,
+html[data-ytd-enabled="true"][data-ytd-class-active="true"][data-ytd-class-hide-distractions="true"] ytd-watch-flexy #chat-container,
+html[data-ytd-enabled="true"][data-ytd-class-active="true"][data-ytd-class-hide-distractions="true"] .html5-video-player .ytp-ce-element,
+html[data-ytd-enabled="true"][data-ytd-class-active="true"][data-ytd-class-hide-distractions="true"] .html5-video-player .ytp-endscreen-content,
+html[data-ytd-enabled="true"][data-ytd-class-active="true"][data-ytd-class-hide-distractions="true"] .html5-video-player .ytp-videowall-still,
+html[data-ytd-enabled="true"][data-ytd-class-active="true"][data-ytd-class-hide-distractions="true"] .html5-video-player .html5-endscreen,
+html[data-ytd-enabled="true"][data-ytd-class-active="true"][data-ytd-class-hide-distractions="true"] .html5-video-player .ytp-autonav-endscreen-upnext-container,
+html[data-ytd-enabled="true"][data-ytd-class-active="true"][data-ytd-class-hide-distractions="true"] [data-ytd-role="sidebar-shorts"],
+html[data-ytd-enabled="true"][data-ytd-class-active="true"][data-ytd-class-hide-distractions="true"] ytd-reel-shelf-renderer,
+html[data-ytd-enabled="true"][data-ytd-class-active="true"][data-ytd-class-hide-distractions="true"] ytd-rich-shelf-renderer[is-shorts],
+html[data-ytd-enabled="true"][data-ytd-class-active="true"][data-ytd-class-hide-distractions="true"] grid-shelf-view-model:has(ytm-shorts-lockup-view-model) {
   display: none !important;
 }
 
-html[data-ytd-enabled="true"][data-ytd-class-mode="true"][data-ytd-class-hide-distractions="true"] ytd-watch-flexy #columns {
+html[data-ytd-enabled="true"][data-ytd-class-active="true"][data-ytd-class-hide-distractions="true"] ytd-watch-flexy #columns {
   justify-content: center !important;
 }
 
-html[data-ytd-enabled="true"][data-ytd-class-mode="true"][data-ytd-class-hide-distractions="true"] ytd-watch-flexy #primary {
+html[data-ytd-enabled="true"][data-ytd-class-active="true"][data-ytd-class-hide-distractions="true"] ytd-watch-flexy #primary {
   margin-left: auto !important;
   margin-right: auto !important;
   padding-right: 24px !important;
+}
+
+/* Fullscreen-only Class Mode viewport lock (works without Chrome gesture restrictions) */
+html[data-ytd-enabled="true"][data-ytd-class-fullscreen-locked="true"] #masthead-container,
+html[data-ytd-enabled="true"][data-ytd-class-fullscreen-locked="true"] tp-yt-app-drawer#guide,
+html[data-ytd-enabled="true"][data-ytd-class-fullscreen-locked="true"] ytd-mini-guide-renderer,
+html[data-ytd-enabled="true"][data-ytd-class-fullscreen-locked="true"] ytd-watch-flexy #below,
+html[data-ytd-enabled="true"][data-ytd-class-fullscreen-locked="true"] ytd-watch-flexy #secondary {
+  display: none !important;
+}
+
+html[data-ytd-enabled="true"][data-ytd-class-fullscreen-locked="true"] body {
+  overflow: hidden !important;
+}
+
+html[data-ytd-enabled="true"][data-ytd-class-fullscreen-locked="true"] ytd-watch-flexy #player-container-outer,
+html[data-ytd-enabled="true"][data-ytd-class-fullscreen-locked="true"] ytd-watch-flexy #player-container-inner,
+html[data-ytd-enabled="true"][data-ytd-class-fullscreen-locked="true"] ytd-watch-flexy #movie_player {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  z-index: 9000 !important;
+  background: #000000 !important;
+}
+
+/* In-Player Ghost & Class Mode Control Buttons */
+.ytd-player-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 40px !important;
+  height: 100% !important;
+  opacity: 0.82;
+  transition: opacity 0.12s ease, color 0.12s ease;
+  vertical-align: top;
+}
+
+.ytd-player-btn:hover {
+  opacity: 1;
+}
+
+.ytd-player-btn svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ytd-player-btn[data-active="true"] {
+  opacity: 1;
+  color: #ffffff;
+}
+
+.ytd-player-btn.ytd-player-class-btn[data-active="true"] {
+  color: var(--ytd-accent, #ff6b3d);
+}
+
+/* Native 3-dot Video Menu Actions ("Play in Ghost mode" / "Play in Class mode") */
+.ytd-menu-action-item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 36px;
+  padding: 0 16px;
+  cursor: pointer;
+  color: var(--yt-spec-text-primary, var(--ytd-ink));
+  font-family: var(--ytd-sans);
+  font-size: 14px;
+  line-height: 20px;
+  user-select: none;
+}
+
+.ytd-menu-action-item:hover {
+  background: var(--yt-spec-10-percent-layer, var(--ytd-hover));
+}
+
+.ytd-menu-action-item svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }

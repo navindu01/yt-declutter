@@ -564,9 +564,22 @@ test("ClassModeEngine enforces video lock, rolling skip quota, scrub blocking, f
   // Playback completion unlocks cleanly
   assert.equal(restored.onPlaybackEnded("vidA1234567"), true);
   assert.equal(restored.isLocked(), false);
+
+  // Single-video Class Mode locks one video, persists, and auto-exits on completion
+  const single = new modes.ClassModeEngine();
+  single.startSingleVideoMode("oneVid99999", false);
+  assert.equal(single.isSingleVideoActive(), true);
+  assert.equal(single.shouldBlockVideoSwitch("otherVid111"), true);
+  const singleSaved = single.serializeState(baseWall, 10);
+  const singleRestored = new modes.ClassModeEngine();
+  singleRestored.restoreState(singleSaved, baseWall + 5000, 10);
+  assert.equal(singleRestored.isSingleVideoActive(), true);
+  assert.equal(singleRestored.getSingleVideoId(), "oneVid99999");
+  assert.equal(singleRestored.onPlaybackEnded("oneVid99999"), true);
+  assert.equal(singleRestored.isSingleVideoActive(), false);
 });
 
-test("Ghost Mode history helpers, URL video ID extraction, and DNR rules work cleanly", () => {
+test("Ghost Mode history, auto-ghost channels, URL extraction, and DNR rules work cleanly", () => {
   assert.equal(modes.extractVideoIdFromUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ"), "dQw4w9WgXcQ");
   assert.equal(modes.extractVideoIdFromUrl("/shorts/abc123XYZ_9"), "abc123XYZ_9");
   assert.equal(modes.extractVideoIdFromUrl("/feed/subscriptions"), null);
@@ -593,11 +606,23 @@ test("Ghost Mode history helpers, URL video ID extraction, and DNR rules work cl
   assert.equal(hist[0].positionMs, 300_000);
   assert.equal(hist[0].durationMs, 3600_000);
 
-  const globalRules = background.buildGhostRules(1001, null);
-  assert.equal(globalRules.length, background.GHOST_BLOCK_PATTERNS.length);
+  let channels = modes.upsertGhostChannel([], { name: "Veritasium", handle: "@veritasium" });
+  assert.equal(modes.matchesGhostChannel(channels, "Veritasium", ""), true);
+  assert.equal(modes.matchesGhostChannel(channels, "", "@veritasium"), true);
+  assert.equal(modes.matchesGhostChannel(channels, "Other", "@other"), false);
+  channels = modes.removeGhostChannel(channels, "@veritasium");
+  assert.equal(channels.length, 0);
+
+  const globalRules = background.buildGhostRules(1001, null, true);
+  assert.equal(
+    globalRules.length,
+    background.GHOST_BLOCK_PATTERNS.length + background.GHOST_ANONYMIZE_PATTERNS.length
+  );
   assert.equal(globalRules[0].action.type, "block");
+  assert.equal(globalRules[globalRules.length - 1].action.type, "modifyHeaders");
   assert.equal("tabIds" in globalRules[0].condition, false);
 
-  const tabRules = background.buildGhostRules(2001, [42]);
+  const tabRules = background.buildGhostRules(2001, [42], false);
+  assert.equal(tabRules.length, background.GHOST_BLOCK_PATTERNS.length);
   assert.deepEqual(tabRules[0].condition.tabIds, [42]);
 });

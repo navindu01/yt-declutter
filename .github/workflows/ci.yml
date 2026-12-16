@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate manifest and CSS
+        run: |
+          node -e 'JSON.parse(require("fs").readFileSync("manifest.json","utf8")); const css=require("fs").readFileSync("src/content/declutter.css","utf8"); if((css.match(/\{/g)||[]).length!==(css.match(/\}/g)||[]).length) throw new Error("CSS brace mismatch");'
+
+      - name: Syntax check scripts
+        run: |
+          node --check src/background/background.js
+          node --check src/shared/settings.js
+          node --check src/shared/modes.js
+          node --check src/content/classifier.js
+          node --check src/content/ui.js
+          node --check src/content/content.js
+          node --check src/popup/popup.js
+          node --check scripts/package.mjs
+
+      - name: Run unit tests
+        run: node --test tests/classifier.test.mjs
+
+      - name: Verify Chrome & Firefox packaging
+        run: |
+          node scripts/package.mjs
+          python3 -m zipfile -t dist/yt-declutter-chrome-*.zip
+          python3 -m zipfile -t dist/yt-declutter-firefox-*.zip

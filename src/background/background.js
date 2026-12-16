@@ -9,27 +9,44 @@
   const cache = new Map();
 
   // DNR dynamic rule ID ranges:
-  // 1001..1005 -> global Ghost Mode session rules
-  // 2001..2005 -> per-tab Ghost Mode rules (auto-Shorts / auto-Search)
+  // 1001..1019 -> global Ghost Mode session rules (stats blocking + search/auth anonymization)
+  // 2001..2019 -> per-tab Ghost Mode rules (per-video / auto-Shorts / auto-Search / auto-Channel)
+  // NOTE: YouTube Web sends watch-history pings to BOTH www.youtube.com AND s.youtube.com!
   const GHOST_BLOCK_PATTERNS = [
     "||youtube.com/api/stats/playback*",
     "||youtube.com/api/stats/watchtime*",
-    "||youtube.com/ptracking*",
+    "||youtube.com/api/stats/delayplay*",
+    "||youtube.com/api/stats/qoe*",
     "||youtube.com/api/stats/atr*",
+    "||youtube.com/ptracking*",
     "||youtube.com/youtubei/v1/log_event*",
   ];
+
+  // Strip account credentials on search & reel_item_watch requests in Ghost Mode so
+  // searches and Shorts do not pollute YouTube search/watch history while staying signed in.
+  const GHOST_ANONYMIZE_PATTERNS = [
+    "||youtube.com/youtubei/v1/search*",
+    "||youtube.com/youtubei/v1/reel/reel_item_watch*",
+  ];
+
+  const ANON_REMOVE_HEADERS = [
+    "cookie",
+    "authorization",
+    "x-goog-authuser",
+    "x-goog-pageid",
+    "x-goog-visitor-id",
+  ];
+
   const GLOBAL_RULE_BASE = 1001;
   const TAB_RULE_BASE = 2001;
   const GHOST_ALARM_NAME = "ytd-ghost-timer-expire";
 
   const ghostTabIds = new Set();
 
-  function buildGhostRules(baseId, tabIds) {
-    return GHOST_BLOCK_PATTERNS.map((urlFilter, idx) => {
-      const condition = {
-        urlFilter,
-        resourceTypes: ["xmlhttprequest", "ping", "image", "other", "script"],
-      };
+  function buildGhostRules(baseId, tabIds, anonymizeSearch = true) {
+    const resourceTypes = ["xmlhttprequest", "ping", "image", "other", "script", "media", "sub_frame"];
+    const rules = GHOST_BLOCK_PATTERNS.map((urlFilter, idx) => {
+      const condition = { urlFilter, resourceTypes };
       if (Array.isArray(tabIds) && tabIds.length > 0) {
         condition.tabIds = tabIds;
       }
@@ -40,10 +57,38 @@
         condition,
       };
     });
+
+    // Only anonymize search in session-wide Ghost Mode (or when explicitly requested)
+    if (anonymizeSearch) {
+      GHOST_ANONYMIZE_PATTERNS.forEach((urlFilter, idx) => {
+        const condition = {
+          urlFilter,
+          resourceTypes: ["xmlhttprequest", "other"],
+        };
+        if (Array.isArray(tabIds) && tabIds.length > 0) {
+          condition.tabIds = tabIds;
+        }
+        rules.push({
+          id: baseId + GHOST_BLOCK_PATTERNS.length + idx,
+          priority: 2,
+          action: {
+            type: "modifyHeaders",
+            requestHeaders: ANON_REMOVE_HEADERS.map((header) => ({
+              header,
+              operation: "remove",
+            })),
+          },
+          condition,
+        });
+      });
+    }
+
+    return rules;
   }
 
   function allRuleIds(baseId) {
-    return GHOST_BLOCK_PATTERNS.map((_, idx) => baseId + idx);
+    const total = GHOST_BLOCK_PATTERNS.length + GHOST_ANONYMIZE_PATTERNS.length;
+    return Array.from({ length: total }, (_, idx) => baseId + idx);
   }
 
   async function applyGlobalGhostRules(active) {
@@ -51,7 +96,7 @@
     try {
       await chrome.declarativeNetRequest.updateDynamicRules({
         removeRuleIds: allRuleIds(GLOBAL_RULE_BASE),
-        addRules: active ? buildGhostRules(GLOBAL_RULE_BASE, null) : [],
+        addRules: active ? buildGhostRules(GLOBAL_RULE_BASE, null, true) : [],
       });
     } catch {
       // Ignore if DNR is unavailable in test environment
@@ -64,7 +109,7 @@
     try {
       await chrome.declarativeNetRequest.updateDynamicRules({
         removeRuleIds: allRuleIds(TAB_RULE_BASE),
-        addRules: ids.length > 0 ? buildGhostRules(TAB_RULE_BASE, ids) : [],
+        addRules: ids.length > 0 ? buildGhostRules(TAB_RULE_BASE, ids, false) : [],
       });
     } catch {
       // Ignore if DNR is unavailable
@@ -324,6 +369,7 @@
   if (typeof module !== "undefined" && module.exports) {
     module.exports = {
       GHOST_BLOCK_PATTERNS,
+      GHOST_ANONYMIZE_PATTERNS,
       buildGhostRules,
       parseSuggestionsPayload,
       fetchYouTubeSuggestions,
