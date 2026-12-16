@@ -1,0 +1,55 @@
+NOTICE & ATTRIBUTIONS
+=====================
+
+YT Declutter is licensed under the GNU General Public License, version 3 (GPL-3.0).
+See LICENSE for the full license text.
+
+This project includes code, state-machine logic, and UI design adapted from the
+following GPL-3.0 open-source projects:
+
+1. X-Minimal
+   Copyright (C) 2026 Cody Collier
+   UI palette, typography conventions, word rail, and search modal design adapted
+   for YouTube. This project is an independent browser extension for YouTube and
+   is not affiliated with X-Minimal or Cody Collier.
+
+2. Morphe Patches (ClassModeMath / ClassModePatch / GhostPlayPatch)
+   Copyright (C) 2026 Morphe
+   https://github.com/MorpheApp/morphe-patches
+
+   The following Morphe NOTICE is preserved in full per GPLv3 Section 7b:
+
+   ---
+   Morphe NOTICE
+
+   https://github.com/MorpheApp/morphe-patches
+
+   =============
+
+   GPLv3 Section 7b: Preservation of User Notices
+
+   All derivative works (source code and binaries) must include this
+   NOTICE text and provide it to the software user.
+
+   Portions of this software are provided "AS IS" by the Morphe software project.
+   Any express or implied warranties, including the implied warranties of
+   merchantability and fitness for a particular purpose, are disclaimed.
+
+
+   GPLv3 Section 7c: Prohibiting Misrepresentation of Origin
+
+   You are prohibited from misrepresenting the origin of the Program,
+   and modified versions of the Program must be identified and marked in
+   reasonable ways as different from the original version so as not to cause
+   confusion regarding their origin.
+
+
+   GPLv3 Section 7e: Declining Grant of Trademark Rights
+
+   This License does not grant any rights or permission under trademark law
+   to use the name "Morphe" or any of the Program's trade names, trademarks,
+   service marks, or logos.
+   ---
+
+YT Declutter is an independent Chrome Manifest V3 browser extension for YouTube
+and is not affiliated with YouTube, Google LLC, Morphe, or X-Minimal.

@@ -1,0 +1,332 @@
+(function initBackground() {
+  "use strict";
+
+  const SUGGEST_ENDPOINT =
+    "https://suggestqueries-clients6.youtube.com/complete/search?client=youtube&ds=yt&q=";
+  const STORAGE_KEY = "ytDeclutterSettings";
+  const GHOST_TIMER_KEY = "ytDeclutterGhostUntilMs";
+  const MAX_CACHE = 80;
+  const cache = new Map();
+
+  // DNR dynamic rule ID ranges:
+  // 1001..1005 -> global Ghost Mode session rules
+  // 2001..2005 -> per-tab Ghost Mode rules (auto-Shorts / auto-Search)
+  const GHOST_BLOCK_PATTERNS = [
+    "||youtube.com/api/stats/playback*",
+    "||youtube.com/api/stats/watchtime*",
+    "||youtube.com/ptracking*",
+    "||youtube.com/api/stats/atr*",
+    "||youtube.com/youtubei/v1/log_event*",
+  ];
+  const GLOBAL_RULE_BASE = 1001;
+  const TAB_RULE_BASE = 2001;
+  const GHOST_ALARM_NAME = "ytd-ghost-timer-expire";
+
+  const ghostTabIds = new Set();
+
+  function buildGhostRules(baseId, tabIds) {
+    return GHOST_BLOCK_PATTERNS.map((urlFilter, idx) => {
+      const condition = {
+        urlFilter,
+        resourceTypes: ["xmlhttprequest", "ping", "image", "other", "script"],
+      };
+      if (Array.isArray(tabIds) && tabIds.length > 0) {
+        condition.tabIds = tabIds;
+      }
+      return {
+        id: baseId + idx,
+        priority: 1,
+        action: { type: "block" },
+        condition,
+      };
+    });
+  }
+
+  function allRuleIds(baseId) {
+    return GHOST_BLOCK_PATTERNS.map((_, idx) => baseId + idx);
+  }
+
+  async function applyGlobalGhostRules(active) {
+    if (typeof chrome === "undefined" || !chrome.declarativeNetRequest) return;
+    try {
+      await chrome.declarativeNetRequest.updateDynamicRules({
+        removeRuleIds: allRuleIds(GLOBAL_RULE_BASE),
+        addRules: active ? buildGhostRules(GLOBAL_RULE_BASE, null) : [],
+      });
+    } catch {
+      // Ignore if DNR is unavailable in test environment
+    }
+  }
+
+  async function applyTabGhostRules() {
+    if (typeof chrome === "undefined" || !chrome.declarativeNetRequest) return;
+    const ids = Array.from(ghostTabIds);
+    try {
+      await chrome.declarativeNetRequest.updateDynamicRules({
+        removeRuleIds: allRuleIds(TAB_RULE_BASE),
+        addRules: ids.length > 0 ? buildGhostRules(TAB_RULE_BASE, ids) : [],
+      });
+    } catch {
+      // Ignore if DNR is unavailable
+    }
+  }
+
+  async function readStoredSettings() {
+    if (typeof chrome === "undefined" || !chrome.storage || !chrome.storage.sync) {
+      return { enabled: true, ghostMode: false, ghostTimer: "off" };
+    }
+    return new Promise((resolve) => {
+      chrome.storage.sync.get(STORAGE_KEY, (res) => {
+        resolve((res && res[STORAGE_KEY]) || {});
+      });
+    });
+  }
+
+  async function readGhostUntilMs() {
+    if (typeof chrome === "undefined" || !chrome.storage || !chrome.storage.local) return 0;
+    return new Promise((resolve) => {
+      chrome.storage.local.get(GHOST_TIMER_KEY, (res) => {
+        const val = Number(res && res[GHOST_TIMER_KEY]);
+        resolve(Number.isFinite(val) && val > 0 ? val : 0);
+      });
+    });
+  }
+
+  async function writeGhostUntilMs(untilMs) {
+    if (typeof chrome === "undefined" || !chrome.storage || !chrome.storage.local) return;
+    await new Promise((resolve) => {
+      chrome.storage.local.set({ [GHOST_TIMER_KEY]: Math.max(0, untilMs) }, resolve);
+    });
+    if (chrome.alarms) {
+      if (untilMs > Date.now()) {
+        chrome.alarms.create(GHOST_ALARM_NAME, { when: untilMs });
+      } else {
+        chrome.alarms.clear(GHOST_ALARM_NAME);
+      }
+    }
+  }
+
+  async function syncGhostDnrState(settingsOverride) {
+    const raw = settingsOverride || (await readStoredSettings());
+    const enabled = raw.enabled !== false;
+    let ghostOn = Boolean(enabled && raw.ghostMode);
+    let untilMs = await readGhostUntilMs();
+
+    if (ghostOn && untilMs > 0 && Date.now() >= untilMs) {
+      // Timer expired — turn Ghost Mode back off
+      ghostOn = false;
+      untilMs = 0;
+      await writeGhostUntilMs(0);
+      if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.sync) {
+        const updated = { ...raw, ghostMode: false };
+        chrome.storage.sync.set({ [STORAGE_KEY]: updated });
+      }
+    }
+
+    await applyGlobalGhostRules(ghostOn);
+    return { active: ghostOn, untilMs: ghostOn ? untilMs : 0 };
+  }
+
+  // ---------- YouTube Autocomplete Suggestions ----------
+
+  function parseSuggestionsPayload(text) {
+    if (!text || typeof text !== "string") return [];
+    const trimmed = text.trim();
+    const start = trimmed.indexOf("[");
+    const end = trimmed.lastIndexOf("]");
+    if (start === -1 || end === -1 || end <= start) return [];
+
+    try {
+      const parsed = JSON.parse(trimmed.slice(start, end + 1));
+      if (!Array.isArray(parsed) || !Array.isArray(parsed[1])) return [];
+
+      const results = [];
+      const seen = new Set();
+      for (const item of parsed[1]) {
+        const raw = Array.isArray(item) ? item[0] : item;
+        if (typeof raw !== "string") continue;
+        const clean = raw.trim();
+        if (!clean) continue;
+
+        const meta = Array.isArray(item) && item[3] && typeof item[3] === "object" ? item[3] : null;
+        const entry = { text: clean };
+
+        if (meta) {
+          const title = typeof meta.zao === "string" ? meta.zao.trim() : "";
+          const subtitle = typeof meta.zaf === "string" ? meta.zaf.trim() : "";
+          const avatar = typeof meta.zai === "string" ? meta.zai.trim() : "";
+          const channelId = typeof meta.zav === "string" ? meta.zav.trim() : "";
+          const isHandle = subtitle.startsWith("@");
+
+          if (channelId || isHandle) {
+            const href = isHandle ? `/${subtitle}` : `/channel/${channelId}`;
+            entry.channel = {
+              name: title || clean,
+              handle: subtitle,
+              channelId,
+              href,
+              avatar,
+            };
+          } else if (title && (subtitle || avatar)) {
+            entry.entity = {
+              title,
+              subtitle,
+              thumbnail: avatar,
+            };
+          }
+        }
+
+        const dedupeKey = entry.channel
+          ? `ch:${entry.channel.href.toLowerCase()}`
+          : `q:${clean.toLowerCase()}`;
+        if (seen.has(dedupeKey)) continue;
+        seen.add(dedupeKey);
+        results.push(entry);
+      }
+      return results;
+    } catch {
+      return [];
+    }
+  }
+
+  async function fetchYouTubeSuggestions(query) {
+    const q = (query || "").trim();
+    if (!q) return [];
+
+    const cacheKey = q.toLowerCase();
+    if (cache.has(cacheKey)) {
+      return cache.get(cacheKey);
+    }
+
+    try {
+      const response = await fetch(`${SUGGEST_ENDPOINT}${encodeURIComponent(q)}`, {
+        method: "GET",
+        credentials: "omit",
+      });
+      if (!response.ok) return [];
+      const text = await response.text();
+      const suggestions = parseSuggestionsPayload(text);
+
+      if (cache.size >= MAX_CACHE) {
+        const oldestKey = cache.keys().next().value;
+        cache.delete(oldestKey);
+      }
+      cache.set(cacheKey, suggestions);
+      return suggestions;
+    } catch {
+      return [];
+    }
+  }
+
+  // ---------- Chrome Event Listeners ----------
+
+  if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.onChanged) {
+    chrome.storage.onChanged.addListener((changes, areaName) => {
+      if (areaName !== "sync" || !changes[STORAGE_KEY]) return;
+      const prev = changes[STORAGE_KEY].oldValue || {};
+      const next = changes[STORAGE_KEY].newValue || {};
+
+      // Start/update/clear Ghost timer when ghostMode or ghostTimer changes
+      const turnedOn = !prev.ghostMode && Boolean(next.ghostMode);
+      const timerChangedWhileOn = Boolean(next.ghostMode) && prev.ghostTimer !== next.ghostTimer;
+      const turnedOff = Boolean(prev.ghostMode) && !next.ghostMode;
+
+      const handleTimer = async () => {
+        if (turnedOff || !next.ghostMode) {
+          await writeGhostUntilMs(0);
+        } else if (turnedOn || timerChangedWhileOn) {
+          const mins = Number(next.ghostTimer);
+          if (Number.isFinite(mins) && mins > 0) {
+            await writeGhostUntilMs(Date.now() + mins * 60 * 1000);
+          } else {
+            await writeGhostUntilMs(0);
+          }
+        }
+        await syncGhostDnrState(next);
+      };
+
+      void handleTimer();
+    });
+  }
+
+  if (typeof chrome !== "undefined" && chrome.alarms && chrome.alarms.onAlarm) {
+    chrome.alarms.onAlarm.addListener((alarm) => {
+      if (alarm && alarm.name === GHOST_ALARM_NAME) {
+        void syncGhostDnrState();
+      }
+    });
+  }
+
+  if (typeof chrome !== "undefined" && chrome.tabs && chrome.tabs.onRemoved) {
+    chrome.tabs.onRemoved.addListener((tabId) => {
+      if (ghostTabIds.delete(tabId)) {
+        void applyTabGhostRules();
+      }
+    });
+  }
+
+  if (typeof chrome !== "undefined" && chrome.runtime) {
+    if (chrome.runtime.onInstalled) {
+      chrome.runtime.onInstalled.addListener(() => {
+        void syncGhostDnrState();
+      });
+    }
+    if (chrome.runtime.onStartup) {
+      chrome.runtime.onStartup.addListener(() => {
+        void syncGhostDnrState();
+      });
+    }
+    if (chrome.runtime.onMessage) {
+      chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+        if (!message || typeof message !== "object") return false;
+
+        if (message.type === "ytd-suggest") {
+          fetchYouTubeSuggestions(message.query).then(
+            (suggestions) => sendResponse({ suggestions }),
+            () => sendResponse({ suggestions: [] })
+          );
+          return true;
+        }
+
+        if (message.type === "ytd-ghost-tab") {
+          const tabId = sender && sender.tab && sender.tab.id;
+          if (typeof tabId === "number") {
+            if (message.active) ghostTabIds.add(tabId);
+            else ghostTabIds.delete(tabId);
+            applyTabGhostRules().then(
+              () => sendResponse({ ok: true }),
+              () => sendResponse({ ok: false })
+            );
+            return true;
+          }
+          sendResponse({ ok: false });
+          return false;
+        }
+
+        if (message.type === "ytd-ghost-sync") {
+          syncGhostDnrState().then(
+            (state) => sendResponse(state),
+            () => sendResponse({ active: false, untilMs: 0 })
+          );
+          return true;
+        }
+
+        return false;
+      });
+    }
+  }
+
+  // Ensure DNR rules match stored settings when service worker wakes up
+  if (typeof chrome !== "undefined" && chrome.declarativeNetRequest) {
+    void syncGhostDnrState();
+  }
+
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = {
+      GHOST_BLOCK_PATTERNS,
+      buildGhostRules,
+      parseSuggestionsPayload,
+      fetchYouTubeSuggestions,
+    };
+  }
+})();

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>yt declutter</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="app" id="app">
+      <header class="header">
+        <div class="brand">
+          <span class="brand-title">yt declutter</span>
+          <span class="brand-hint" id="shortcut-hint">ctrl+k</span>
+        </div>
+        <div class="seg" id="master-seg" role="group" aria-label="yt declutter">
+          <span data-master="on">on</span>
+          <span data-master="off">off</span>
+        </div>
+      </header>
+
+      <label class="search-bar">
+        <input
+          type="text"
+          id="filter-input"
+          spellcheck="false"
+          autocomplete="off"
+          placeholder="find a setting…"
+        />
+        <span class="count" id="changed-count"></span>
+      </label>
+
+      <nav class="secs" id="secs" aria-label="settings sections"></nav>
+
+      <main class="list" id="list"></main>
+
+      <footer class="footer">
+        <span class="status" id="status">alt+shift+r toggle on page</span>
+        <button type="button" class="reset-all" id="reset-all" hidden>reset all</button>
+      </footer>
+    </div>
+
+    <script src="../shared/settings.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

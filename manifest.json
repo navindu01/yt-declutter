@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "YT Declutter",
+  "version": "0.1.0",
+  "description": "Declutter YouTube's sidebar and top bar for a cleaner, distraction-free experience.",
+  "permissions": ["storage", "declarativeNetRequest", "alarms"],
+  "host_permissions": [
+    "https://suggestqueries-clients6.youtube.com/*",
+    "https://www.youtube.com/*"
+  ],
+  "background": {
+    "service_worker": "src/background/background.js"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "YT Declutter",
+    "default_popup": "src/popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "css": ["src/content/declutter.css"],
+      "js": [
+        "src/shared/settings.js",
+        "src/shared/modes.js",
+        "src/content/classifier.js",
+        "src/content/ui.js",
+        "src/content/content.js"
+      ],
+      "run_at": "document_start"
+    }
+  ]
+}
