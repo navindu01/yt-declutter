@@ -805,17 +805,13 @@ html[data-ytd-enabled="true"][data-ytd-hide-top-bar="true"] ytd-browse[page-subt
 
 /* Fullscreen playback must ALWAYS fill 100% width with zero left sidebar/rail gap */
 html[data-ytd-fullscreen] ytd-app,
-html:has(:fullscreen) ytd-app,
-html[data-ytd-enabled="true"] ytd-app[fullscreen],
-html[data-ytd-enabled="true"] ytd-app:has(ytd-watch-flexy[fullscreen]) {
+html[data-ytd-enabled="true"] ytd-app[fullscreen] {
   --ytd-mini-guide-width: 0px !important;
   --app-drawer-width: 0px !important;
 }
 
 html[data-ytd-fullscreen] ytd-page-manager#page-manager,
-html:has(:fullscreen) ytd-page-manager#page-manager,
-html[data-ytd-enabled="true"] ytd-app[fullscreen] ytd-page-manager#page-manager,
-html[data-ytd-enabled="true"] ytd-app:has(ytd-watch-flexy[fullscreen]) ytd-page-manager#page-manager {
+html[data-ytd-enabled="true"] ytd-app[fullscreen] ytd-page-manager#page-manager {
   margin-left: 0 !important;
 }
 
@@ -827,17 +823,17 @@ html[data-ytd-enabled="true"] ytd-app:has(ytd-watch-flexy[fullscreen]) ytd-page-
 html[data-ytd-enabled="true"][data-ytd-hide-watch-recs="true"] ytd-watch-flexy #related,
 html[data-ytd-enabled="true"][data-ytd-hide-watch-recs="true"] ytd-watch-flexy ytd-watch-next-secondary-results-renderer,
 html[data-ytd-enabled="true"][data-ytd-watch-focus="true"] ytd-watch-flexy #secondary,
-html[data-ytd-enabled="true"][data-ytd-hide-watch-recs="true"] ytd-watch-flexy #secondary:not(:has(ytd-live-chat-frame:not([collapsed]))) {
+html[data-ytd-enabled="true"][data-ytd-hide-watch-recs="true"]:not([data-ytd-has-live-chat="true"]) ytd-watch-flexy #secondary {
   display: none !important;
 }
 
 html[data-ytd-enabled="true"][data-ytd-watch-focus="true"] ytd-watch-flexy #columns,
-html[data-ytd-enabled="true"][data-ytd-hide-watch-recs="true"] ytd-watch-flexy #columns:not(:has(ytd-live-chat-frame:not([collapsed]))) {
+html[data-ytd-enabled="true"][data-ytd-hide-watch-recs="true"]:not([data-ytd-has-live-chat="true"]) ytd-watch-flexy #columns {
   justify-content: center !important;
 }
 
 html[data-ytd-enabled="true"][data-ytd-watch-focus="true"] ytd-watch-flexy #primary,
-html[data-ytd-enabled="true"][data-ytd-hide-watch-recs="true"] ytd-watch-flexy #columns:not(:has(ytd-live-chat-frame:not([collapsed]))) #primary {
+html[data-ytd-enabled="true"][data-ytd-hide-watch-recs="true"]:not([data-ytd-has-live-chat="true"]) ytd-watch-flexy #primary {
   margin-left: auto !important;
   margin-right: auto !important;
   padding-right: 24px !important;

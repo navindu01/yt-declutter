@@ -433,6 +433,12 @@ test("channel page classifiers match tabs, Join button, counts, and root paths c
   assert.equal(classifier.isChannelRootPath("/@MrBeast/featured"), false);
   assert.equal(classifier.isChannelRootPath("/@MrBeast/videos"), false);
   assert.equal(classifier.isChannelRootPath("/watch"), false);
+
+  assert.equal(classifier.isChannelPath("/@MrBeast"), true);
+  assert.equal(classifier.isChannelPath("/@MrBeast/videos"), true);
+  assert.equal(classifier.isChannelPath("/channel/UCX6OQ3DkcsbYNE6H8uQQuVA/playlists"), true);
+  assert.equal(classifier.isChannelPath("/watch"), false);
+  assert.equal(classifier.isChannelPath("/"), false);
 });
 
 test("ClassModeEngine enforces video lock, rolling skip quota, scrub blocking, free rewind, and completion unlock", () => {

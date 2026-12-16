@@ -101,103 +101,7 @@
         <button type="button" class="badge badge-ghost" hidden></button>
         <button type="button" class="badge badge-class" hidden></button>
       </div>
-      <div class="toast" hidden></div>
-      <div class="scrim" hidden>
-        <div class="pal" role="dialog" aria-label="search youtube">
-          <label class="bar">
-            <kbd>/</kbd>
-            <input class="pal-input" spellcheck="false" autocomplete="off" placeholder="search youtube, channels, pages…" />
-            <span class="esc">esc</span>
-          </label>
-          <div class="list" role="listbox"></div>
-        </div>
-      </div>
-      <div class="ghost-scrim" hidden>
-        <div class="pal ghost-pal" role="dialog" aria-label="ghost mode panel">
-          <label class="bar">
-            <kbd>ghost</kbd>
-            <input class="ghost-input" spellcheck="false" autocomplete="off" placeholder="filter private ghost history…" />
-            <span class="esc">esc</span>
-          </label>
-          <div class="ghost-controls">
-            <div class="ghost-tabs">
-              <button type="button" class="gtab on" data-gtab="history">history</button>
-              <button type="button" class="gtab" data-gtab="channels">auto-ghost channels</button>
-            </div>
-            <div class="ghost-timers">
-              <button type="button" class="tchip" data-gtimer="15">15m</button>
-              <button type="button" class="tchip" data-gtimer="30">30m</button>
-              <button type="button" class="tchip" data-gtimer="60">60m</button>
-              <button type="button" class="tchip" data-gch-cur hidden></button>
-            </div>
-          </div>
-          <div class="list ghost-list"></div>
-          <div class="ghost-foot">
-            <span class="ghost-meta">on-device only</span>
-            <span class="ghost-actions">
-              <button type="button" class="foot-link" data-ghost-toggle>toggle ghost</button>
-              <button type="button" class="foot-link" data-ghost-clear>clear history</button>
-            </span>
-          </div>
-        </div>
-      </div>
-      <div class="class-scrim" hidden>
-        <div class="pal class-pal" role="dialog" aria-label="class mode status">
-          <div class="bar class-bar">
-            <kbd>class</kbd>
-            <span class="class-head-title">study focus mode</span>
-            <span class="esc class-close">esc</span>
-          </div>
-          <div class="class-body">
-            <div class="class-stat-row">
-              <span class="class-stat-label">status</span>
-              <span class="class-stat-val" data-cm-status>ready</span>
-            </div>
-            <div class="class-progress-wrap" data-cm-progress-wrap hidden>
-              <span class="class-progress-bar"><i data-cm-progress-fill></i></span>
-              <span class="class-progress-pct" data-cm-progress-pct>0%</span>
-            </div>
-            <div class="class-stat-row">
-              <span class="class-stat-label">forward skips</span>
-              <span class="class-stat-val" data-cm-skips>—</span>
-            </div>
-            <div class="class-stat-row">
-              <span class="class-stat-label">speed cap</span>
-              <span class="class-stat-val" data-cm-speed>—</span>
-            </div>
-            <div class="class-stat-row">
-              <span class="class-stat-label">study timer</span>
-              <span class="ghost-timers">
-                <button type="button" class="tchip" data-cm-timer="25">25m</button>
-                <button type="button" class="tchip" data-cm-timer="45">45m</button>
-                <button type="button" class="tchip" data-cm-timer="60">60m</button>
-              </span>
-            </div>
-          </div>
-          <div class="ghost-foot">
-            <button type="button" class="hold-btn" data-cm-hold-unlock hidden>
-              <i class="hold-fill"></i>
-              <span>hold 3s for emergency unlock</span>
-            </button>
-            <button type="button" class="foot-link" data-cm-exit hidden>turn class mode off</button>
-            <span class="class-foot-hint">alt+shift+c</span>
-          </div>
-        </div>
-      </div>
-      <div class="done-scrim" hidden>
-        <div class="pal done-pal" role="dialog" aria-label="video completed">
-          <div class="bar class-bar">
-            <kbd>done</kbd>
-            <span class="class-head-title">video completed · class mode unlocked</span>
-            <span class="esc done-close">esc</span>
-          </div>
-          <div class="done-actions">
-            <button type="button" class="done-btn primary" data-done-next hidden>next in playlist →</button>
-            <button type="button" class="done-btn" data-done-keep>keep class mode</button>
-            <button type="button" class="done-btn" data-done-exit>exit class mode</button>
-          </div>
-        </div>
-      </div>`;
+      <div class="toast" hidden></div>`;
 
     document.documentElement.append(host);
 
@@ -209,55 +113,36 @@
     const ghostBadge = $(".badge-ghost");
     const classBadge = $(".badge-class");
     const toastEl = $(".toast");
-    const scrim = $(".scrim");
-    const input = $(".pal-input");
-    const list = $(".list");
-    const ghostScrim = $(".ghost-scrim");
-    const ghostInput = $(".ghost-input");
-    const ghostList = $(".ghost-list");
-    const ghostMeta = $(".ghost-meta");
-    const ghostToggleBtn = $("[data-ghost-toggle]");
-    const ghostClearBtn = $("[data-ghost-clear]");
-    const ghostTabs = Array.from(shadow.querySelectorAll("[data-gtab]"));
-    const ghostTimerBtns = Array.from(shadow.querySelectorAll("[data-gtimer]"));
-    const ghostCurChannelBtn = $("[data-gch-cur]");
-    const classScrim = $(".class-scrim");
-    const classStatusVal = $("[data-cm-status]");
-    const classProgWrap = $("[data-cm-progress-wrap]");
-    const classProgFill = $("[data-cm-progress-fill]");
-    const classProgPct = $("[data-cm-progress-pct]");
-    const classSkipsVal = $("[data-cm-skips]");
-    const classSpeedVal = $("[data-cm-speed]");
-    const classTimerBtns = Array.from(shadow.querySelectorAll("[data-cm-timer]"));
-    const classHoldBtn = $("[data-cm-hold-unlock]");
-    const classHoldFill = $(".hold-fill");
-    const classExitBtn = $("[data-cm-exit]");
-    const classCloseBtn = $(".class-close");
-    const doneScrim = $(".done-scrim");
-    const doneNextBtn = $("[data-done-next]");
-    const doneKeepBtn = $("[data-done-keep]");
-    const doneExitBtn = $("[data-done-exit]");
-    const doneCloseBtn = $(".done-close");
 
-    // Keep wheel scrolling inside the search modal when open
-    scrim.addEventListener(
-      "wheel",
-      (e) => {
-        const overList = e.composedPath().includes(list) && list.scrollHeight > list.clientHeight + 1;
-        if (!overList) e.preventDefault();
-      },
-      { passive: false }
-    );
+    // Lazy-mounted modal refs (allocated only on first open to minimize per-tab RAM)
+    let scrim = null;
+    let input = null;
+    let list = null;
 
-    ghostScrim.addEventListener(
-      "wheel",
-      (e) => {
-        const overList =
-          e.composedPath().includes(ghostList) && ghostList.scrollHeight > ghostList.clientHeight + 1;
-        if (!overList) e.preventDefault();
-      },
-      { passive: false }
-    );
+    let ghostScrim = null;
+    let ghostInput = null;
+    let ghostList = null;
+    let ghostMeta = null;
+    let ghostToggleBtn = null;
+    let ghostClearBtn = null;
+    let ghostTabs = [];
+    let ghostTimerBtns = [];
+    let ghostCurChannelBtn = null;
+
+    let classScrim = null;
+    let classStatusVal = null;
+    let classProgWrap = null;
+    let classProgFill = null;
+    let classProgPct = null;
+    let classSkipsVal = null;
+    let classSpeedVal = null;
+    let classTimerBtns = [];
+    let classHoldBtn = null;
+    let classHoldFill = null;
+    let classExitBtn = null;
+
+    let doneScrim = null;
+    let doneNextBtn = null;
 
     // Isolate typing from YouTube's single-key video shortcuts (k, f, m, j, l, /)
     for (const evt of ["keydown", "keyup", "keypress"]) {
@@ -284,19 +169,24 @@
       }, action ? 3600 : 2800);
     }
 
+    let lastRailKey = "";
     function drawRail() {
       const s = deps.getSettings();
       const showRail = Boolean(s.enabled && s.sidebarMode === "rail");
-      rail.hidden = !showRail;
+      if (rail.hidden !== !showRail) rail.hidden = !showRail;
       if (!showRail) return;
+
+      const current = matchCurrentNavPath(location.pathname, location.search);
+      const isSearchRoute = location.pathname === "/results";
+      const key = `${s.compactSidebar}|${s.centerSidebarText}|${s.fontFace}|${s.sidebarActiveStyle}|${s.labelCase}|${current}|${isSearchRoute}`;
+      if (key === lastRailKey) return;
+      lastRailKey = key;
 
       rail.classList.toggle("compact", Boolean(s.compactSidebar));
       rail.classList.toggle("centered", Boolean(s.centerSidebarText));
       rail.classList.toggle("mono", s.fontFace === "mono");
       rail.dataset.active = s.sidebarActiveStyle || "dot";
 
-      const current = matchCurrentNavPath(location.pathname, location.search);
-      const isSearchRoute = location.pathname === "/results";
       const useLower = s.labelCase === "lower";
 
       railItems.innerHTML = NAV_ITEMS.map((item) => {
@@ -341,7 +231,7 @@
       const ask = ++suggestAsk;
       suggestTimer = window.setTimeout(() => {
         Promise.resolve(deps.suggest(lookup)).then((results) => {
-          if (ask !== suggestAsk || scrim.hidden) return;
+          if (ask !== suggestAsk || !scrim || scrim.hidden) return;
           suggestions = Array.isArray(results) ? results : [];
           drawList();
         });
@@ -545,7 +435,96 @@
       }
     }
 
+    function ensureSearchModal() {
+      if (scrim) return;
+      const tpl = document.createElement("template");
+      tpl.innerHTML = `<div class="scrim" hidden>
+        <div class="pal" role="dialog" aria-label="search youtube">
+          <label class="bar">
+            <kbd>/</kbd>
+            <input class="pal-input" spellcheck="false" autocomplete="off" placeholder="search youtube, channels, pages…" />
+            <span class="esc">esc</span>
+          </label>
+          <div class="list" role="listbox"></div>
+        </div>
+      </div>`;
+      shadow.append(tpl.content);
+      scrim = $(".scrim");
+      input = $(".pal-input");
+      list = $(".list");
+
+      scrim.addEventListener(
+        "wheel",
+        (e) => {
+          const overList = e.composedPath().includes(list) && list.scrollHeight > list.clientHeight + 1;
+          if (!overList) e.preventDefault();
+        },
+        { passive: false }
+      );
+
+      input.addEventListener("input", () => {
+        sel = 0;
+        askSuggestions();
+        drawList();
+      });
+
+      input.addEventListener("keydown", (e) => {
+        const item = shown[sel];
+        if (e.key === "Escape") {
+          close();
+        } else if (e.key === "ArrowDown") {
+          sel = Math.min(sel + 1, Math.max(0, shown.length - 1));
+        } else if (e.key === "ArrowUp") {
+          sel = Math.max(sel - 1, 0);
+        } else if (e.key === "Tab" && item && item.fillValue) {
+          input.value = item.fillValue;
+          sel = 0;
+          askSuggestions();
+        } else if (e.key === "Enter" && item) {
+          close();
+          if (item.run) item.run();
+        } else {
+          return;
+        }
+        e.preventDefault();
+        drawList();
+      });
+
+      list.addEventListener("mousemove", (e) => {
+        const row = e.target.closest(".it");
+        if (!row) return;
+        const idx = Number(row.dataset.i);
+        if (idx === sel) return;
+        const prev = list.querySelector(".sel");
+        if (prev) prev.classList.remove("sel");
+        row.classList.add("sel");
+        sel = idx;
+      });
+
+      list.addEventListener("click", (e) => {
+        const rmBtn = e.target.closest("[data-remove-recent]");
+        if (rmBtn) {
+          e.stopPropagation();
+          removeRecentSearch(rmBtn.dataset.removeRecent);
+          drawList();
+          input.focus();
+          return;
+        }
+        const row = e.target.closest(".it");
+        if (!row) return;
+        const item = shown[Number(row.dataset.i)];
+        if (!item) return;
+        close();
+        if (item.run) item.run();
+      });
+
+      scrim.addEventListener("mousedown", (e) => {
+        if (e.target === scrim) close();
+      });
+    }
+
     function open(initialQuery) {
+      ensureSearchModal();
       scrim.hidden = false;
       const defaultQuery =
         typeof initialQuery === "string"
@@ -566,69 +545,14 @@
 
     function close() {
       clearTimeout(suggestTimer);
+      if (!scrim) return;
       scrim.hidden = true;
       input.blur();
+      // Release suggestion objects and decoded avatar images when modal closes
+      shown = [];
+      suggestions = [];
+      list.innerHTML = "";
     }
-
-    input.addEventListener("input", () => {
-      sel = 0;
-      askSuggestions();
-      drawList();
-    });
-
-    input.addEventListener("keydown", (e) => {
-      const item = shown[sel];
-      if (e.key === "Escape") {
-        close();
-      } else if (e.key === "ArrowDown") {
-        sel = Math.min(sel + 1, Math.max(0, shown.length - 1));
-      } else if (e.key === "ArrowUp") {
-        sel = Math.max(sel - 1, 0);
-      } else if (e.key === "Tab" && item && item.fillValue) {
-        input.value = item.fillValue;
-        sel = 0;
-        askSuggestions();
-      } else if (e.key === "Enter" && item) {
-        close();
-        if (item.run) item.run();
-      } else {
-        return;
-      }
-      e.preventDefault();
-      drawList();
-    });
-
-    list.addEventListener("mousemove", (e) => {
-      const row = e.target.closest(".it");
-      if (!row) return;
-      const idx = Number(row.dataset.i);
-      if (idx === sel) return;
-      const prev = list.querySelector(".sel");
-      if (prev) prev.classList.remove("sel");
-      row.classList.add("sel");
-      sel = idx;
-    });
-
-    list.addEventListener("click", (e) => {
-      const rmBtn = e.target.closest("[data-remove-recent]");
-      if (rmBtn) {
-        e.stopPropagation();
-        removeRecentSearch(rmBtn.dataset.removeRecent);
-        drawList();
-        input.focus();
-        return;
-      }
-      const row = e.target.closest(".it");
-      if (!row) return;
-      const item = shown[Number(row.dataset.i)];
-      if (!item) return;
-      close();
-      if (item.run) item.run();
-    });
-
-    scrim.addEventListener("mousedown", (e) => {
-      if (e.target === scrim) close();
-    });
 
     // ---------- Ghost Modal (History + Timed Sessions + Auto-Ghost Channels) ----------
     let ghostHistoryEntries = [];
@@ -765,8 +689,163 @@
         .join("");
     }
 
+    function ensureGhostModal() {
+      if (ghostScrim) return;
+      const tpl = document.createElement("template");
+      tpl.innerHTML = `<div class="ghost-scrim" hidden>
+        <div class="pal ghost-pal" role="dialog" aria-label="ghost mode panel">
+          <label class="bar">
+            <kbd>ghost</kbd>
+            <input class="ghost-input" spellcheck="false" autocomplete="off" placeholder="filter private ghost history…" />
+            <span class="esc">esc</span>
+          </label>
+          <div class="ghost-controls">
+            <div class="ghost-tabs">
+              <button type="button" class="gtab on" data-gtab="history">history</button>
+              <button type="button" class="gtab" data-gtab="channels">auto-ghost channels</button>
+            </div>
+            <div class="ghost-timers">
+              <button type="button" class="tchip" data-gtimer="15">15m</button>
+              <button type="button" class="tchip" data-gtimer="30">30m</button>
+              <button type="button" class="tchip" data-gtimer="60">60m</button>
+              <button type="button" class="tchip" data-gch-cur hidden></button>
+            </div>
+          </div>
+          <div class="list ghost-list"></div>
+          <div class="ghost-foot">
+            <span class="ghost-meta">on-device only</span>
+            <span class="ghost-actions">
+              <button type="button" class="foot-link" data-ghost-toggle>toggle ghost</button>
+              <button type="button" class="foot-link" data-ghost-clear>clear history</button>
+            </span>
+          </div>
+        </div>
+      </div>`;
+      shadow.append(tpl.content);
+
+      ghostScrim = $(".ghost-scrim");
+      ghostInput = $(".ghost-input");
+      ghostList = $(".ghost-list");
+      ghostMeta = $(".ghost-meta");
+      ghostToggleBtn = $("[data-ghost-toggle]");
+      ghostClearBtn = $("[data-ghost-clear]");
+      ghostTabs = Array.from(shadow.querySelectorAll("[data-gtab]"));
+      ghostTimerBtns = Array.from(shadow.querySelectorAll("[data-gtimer]"));
+      ghostCurChannelBtn = $("[data-gch-cur]");
+
+      ghostScrim.addEventListener(
+        "wheel",
+        (e) => {
+          const overList =
+            e.composedPath().includes(ghostList) && ghostList.scrollHeight > ghostList.clientHeight + 1;
+          if (!overList) e.preventDefault();
+        },
+        { passive: false }
+      );
+
+      for (const tabBtn of ghostTabs) {
+        tabBtn.addEventListener("click", () => {
+          ghostTab = tabBtn.dataset.gtab;
+          clearArmed = false;
+          drawGhostHistory();
+        });
+      }
+
+      for (const tBtn of ghostTimerBtns) {
+        tBtn.addEventListener("click", () => {
+          if (deps.startTimedGhost) {
+            deps.startTimedGhost(Number(tBtn.dataset.gtimer));
+          }
+          drawGhostHistory();
+        });
+      }
+
+      ghostCurChannelBtn.addEventListener("click", async () => {
+        if (deps.toggleCurrentGhostChannel) {
+          ghostChannelEntries = await deps.toggleCurrentGhostChannel();
+          drawGhostHistory();
+        }
+      });
+
+      ghostInput.addEventListener("input", () => drawGhostHistory());
+      ghostInput.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          closeGhostHistory();
+        }
+      });
+
+      ghostScrim.addEventListener("mousedown", (e) => {
+        if (e.target === ghostScrim) closeGhostHistory();
+      });
+
+      ghostList.addEventListener("click", async (e) => {
+        const delChBtn = e.target.closest("[data-gch-del]");
+        if (delChBtn) {
+          e.stopPropagation();
+          if (deps.removeGhostChannel) {
+            ghostChannelEntries = await deps.removeGhostChannel(delChBtn.dataset.gchDel);
+          }
+          drawGhostHistory();
+          return;
+        }
+        const navChRow = e.target.closest("[data-gch-nav]");
+        if (navChRow) {
+          const handle = navChRow.dataset.gchNav;
+          if (handle && handle.startsWith("@")) {
+            closeGhostHistory();
+            deps.navigate(`/${handle}`);
+          }
+          return;
+        }
+        const delBtn = e.target.closest("[data-ghost-del]");
+        if (delBtn) {
+          e.stopPropagation();
+          const vid = delBtn.dataset.ghostDel;
+          if (deps.removeGhostHistory) {
+            ghostHistoryEntries = await deps.removeGhostHistory(vid);
+          }
+          drawGhostHistory();
+          return;
+        }
+        const row = e.target.closest("[data-ghost-vid]");
+        if (!row) return;
+        const vid = row.dataset.ghostVid;
+        const sec = Number(row.dataset.ghostPos) || 0;
+        closeGhostHistory();
+        if (deps.playVideoInGhost) {
+          deps.playVideoInGhost(vid, sec);
+        } else {
+          const url = sec >= 5 ? `/watch?v=${vid}&t=${sec}s` : `/watch?v=${vid}`;
+          deps.navigate(url);
+        }
+      });
+
+      ghostToggleBtn.addEventListener("click", () => {
+        if (deps.toggleGhostMode) deps.toggleGhostMode();
+        drawGhostHistory();
+      });
+
+      ghostClearBtn.addEventListener("click", async () => {
+        if (!clearArmed) {
+          clearArmed = true;
+          drawGhostHistory();
+          return;
+        }
+        clearArmed = false;
+        if (deps.clearGhostHistory) {
+          ghostHistoryEntries = await deps.clearGhostHistory();
+        } else {
+          ghostHistoryEntries = [];
+        }
+        drawGhostHistory();
+        toast("ghost history cleared");
+      });
+    }
+
     async function openGhostHistory() {
       close();
+      ensureGhostModal();
       clearArmed = false;
       ghostInput.value = "";
       ghostScrim.hidden = false;
@@ -781,109 +860,19 @@
     }
 
     function closeGhostHistory() {
+      if (!ghostScrim) return;
       ghostScrim.hidden = true;
       clearArmed = false;
       ghostInput.blur();
+      ghostHistoryEntries = [];
+      ghostChannelEntries = [];
+      ghostList.innerHTML = "";
     }
 
-    for (const tabBtn of ghostTabs) {
-      tabBtn.addEventListener("click", () => {
-        ghostTab = tabBtn.dataset.gtab;
-        clearArmed = false;
-        drawGhostHistory();
-      });
-    }
-
-    for (const tBtn of ghostTimerBtns) {
-      tBtn.addEventListener("click", () => {
-        if (deps.startTimedGhost) {
-          deps.startTimedGhost(Number(tBtn.dataset.gtimer));
-        }
-        drawGhostHistory();
-      });
-    }
-
-    ghostCurChannelBtn.addEventListener("click", async () => {
-      if (deps.toggleCurrentGhostChannel) {
-        ghostChannelEntries = await deps.toggleCurrentGhostChannel();
-        drawGhostHistory();
-      }
-    });
-
-    ghostInput.addEventListener("input", () => drawGhostHistory());
-    ghostInput.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        closeGhostHistory();
-      }
-    });
-
-    ghostScrim.addEventListener("mousedown", (e) => {
-      if (e.target === ghostScrim) closeGhostHistory();
-    });
-
-    ghostList.addEventListener("click", async (e) => {
-      const delChBtn = e.target.closest("[data-gch-del]");
-      if (delChBtn) {
-        e.stopPropagation();
-        if (deps.removeGhostChannel) {
-          ghostChannelEntries = await deps.removeGhostChannel(delChBtn.dataset.gchDel);
-        }
-        drawGhostHistory();
-        return;
-      }
-      const navChRow = e.target.closest("[data-gch-nav]");
-      if (navChRow) {
-        const handle = navChRow.dataset.gchNav;
-        if (handle && handle.startsWith("@")) {
-          closeGhostHistory();
-          deps.navigate(`/${handle}`);
-        }
-        return;
-      }
-      const delBtn = e.target.closest("[data-ghost-del]");
-      if (delBtn) {
-        e.stopPropagation();
-        const vid = delBtn.dataset.ghostDel;
-        if (deps.removeGhostHistory) {
-          ghostHistoryEntries = await deps.removeGhostHistory(vid);
-        }
-        drawGhostHistory();
-        return;
-      }
-      const row = e.target.closest("[data-ghost-vid]");
-      if (!row) return;
-      const vid = row.dataset.ghostVid;
-      const sec = Number(row.dataset.ghostPos) || 0;
-      closeGhostHistory();
-      if (deps.playVideoInGhost) {
-        deps.playVideoInGhost(vid, sec);
-      } else {
-        const url = sec >= 5 ? `/watch?v=${vid}&t=${sec}s` : `/watch?v=${vid}`;
-        deps.navigate(url);
-      }
-    });
-
-    ghostToggleBtn.addEventListener("click", () => {
-      if (deps.toggleGhostMode) deps.toggleGhostMode();
-      drawGhostHistory();
-    });
-
-    ghostClearBtn.addEventListener("click", async () => {
-      if (!clearArmed) {
-        clearArmed = true;
-        drawGhostHistory();
-        return;
-      }
-      clearArmed = false;
-      if (deps.clearGhostHistory) {
-        ghostHistoryEntries = await deps.clearGhostHistory();
-      } else {
-        ghostHistoryEntries = [];
-      }
-      drawGhostHistory();
-      toast("ghost history cleared");
-    });
+    let lastGhostBadgeText = "";
+    let lastClassBadgeText = "";
+    let lastGhostShown = false;
+    let lastClassShown = false;
 
     function drawModeBadges(status) {
       const s = deps.getSettings();
@@ -893,9 +882,18 @@
       const showGhost = Boolean(show && st.ghostActive);
       const showClass = Boolean(show && st.classActive);
 
-      ghostBadge.hidden = !showGhost;
-      classBadge.hidden = !showClass;
-      modeBadges.hidden = !showGhost && !showClass;
+      if (showGhost !== lastGhostShown) {
+        lastGhostShown = showGhost;
+        ghostBadge.hidden = !showGhost;
+      }
+      if (showClass !== lastClassShown) {
+        lastClassShown = showClass;
+        classBadge.hidden = !showClass;
+      }
+      const hideWrap = !showGhost && !showClass;
+      if (modeBadges.hidden !== hideWrap) {
+        modeBadges.hidden = hideWrap;
+      }
 
       if (showGhost) {
         const suffix =
@@ -904,8 +902,12 @@
             : st.ghostReason && st.ghostReason !== "session"
             ? ` · ${st.ghostReason}`
             : "";
-        ghostBadge.textContent = `ghost${suffix}`;
-        ghostBadge.title = "Ghost mode active — click for private history";
+        const nextText = `ghost${suffix}`;
+        if (nextText !== lastGhostBadgeText) {
+          lastGhostBadgeText = nextText;
+          ghostBadge.textContent = nextText;
+          ghostBadge.title = "Ghost mode active — click for private history";
+        }
       }
 
       if (showClass) {
@@ -919,8 +921,12 @@
         if (st.classSkipQuotaEnabled && typeof st.classSkipsLeft === "number") {
           parts.push(`${st.classSkipsLeft} ${st.classSkipsLeft === 1 ? "skip" : "skips"}`);
         }
-        classBadge.textContent = parts.join(" · ");
-        classBadge.title = "Class mode active — click for panel";
+        const nextText = parts.join(" · ");
+        if (nextText !== lastClassBadgeText) {
+          lastClassBadgeText = nextText;
+          classBadge.textContent = nextText;
+          classBadge.title = "Class mode active — click for panel";
+        }
       }
     }
 
@@ -938,7 +944,112 @@
       if (classHoldFill) classHoldFill.style.width = "0%";
     }
 
+    function beginHoldUnlock() {
+      if (holdAnimFrame || !classHoldFill) return;
+      holdStartMs = performance.now();
+      const tick = (now) => {
+        const pct = Math.min(100, ((now - holdStartMs) / HOLD_UNLOCK_MS) * 100);
+        classHoldFill.style.width = `${pct}%`;
+        if (pct >= 100) {
+          cancelHoldUnlock();
+          closeClassPanel();
+          if (deps.forceUnlockClass) deps.forceUnlockClass();
+          return;
+        }
+        holdAnimFrame = requestAnimationFrame(tick);
+      };
+      holdAnimFrame = requestAnimationFrame(tick);
+    }
+
+    function ensureClassModal() {
+      if (classScrim) return;
+      const tpl = document.createElement("template");
+      tpl.innerHTML = `<div class="class-scrim" hidden>
+        <div class="pal class-pal" role="dialog" aria-label="class mode status">
+          <div class="bar class-bar">
+            <kbd>class</kbd>
+            <span class="class-head-title">study focus mode</span>
+            <span class="esc class-close">esc</span>
+          </div>
+          <div class="class-body">
+            <div class="class-stat-row">
+              <span class="class-stat-label">status</span>
+              <span class="class-stat-val" data-cm-status>ready</span>
+            </div>
+            <div class="class-progress-wrap" data-cm-progress-wrap hidden>
+              <span class="class-progress-bar"><i data-cm-progress-fill></i></span>
+              <span class="class-progress-pct" data-cm-progress-pct>0%</span>
+            </div>
+            <div class="class-stat-row">
+              <span class="class-stat-label">forward skips</span>
+              <span class="class-stat-val" data-cm-skips>—</span>
+            </div>
+            <div class="class-stat-row">
+              <span class="class-stat-label">speed cap</span>
+              <span class="class-stat-val" data-cm-speed>—</span>
+            </div>
+            <div class="class-stat-row">
+              <span class="class-stat-label">study timer</span>
+              <span class="ghost-timers">
+                <button type="button" class="tchip" data-cm-timer="25">25m</button>
+                <button type="button" class="tchip" data-cm-timer="45">45m</button>
+                <button type="button" class="tchip" data-cm-timer="60">60m</button>
+              </span>
+            </div>
+          </div>
+          <div class="ghost-foot">
+            <button type="button" class="hold-btn" data-cm-hold-unlock hidden>
+              <i class="hold-fill"></i>
+              <span>hold 3s for emergency unlock</span>
+            </button>
+            <button type="button" class="foot-link" data-cm-exit hidden>turn class mode off</button>
+            <span class="class-foot-hint">alt+shift+c</span>
+          </div>
+        </div>
+      </div>`;
+      shadow.append(tpl.content);
+
+      classScrim = $(".class-scrim");
+      classStatusVal = $("[data-cm-status]");
+      classProgWrap = $("[data-cm-progress-wrap]");
+      classProgFill = $("[data-cm-progress-fill]");
+      classProgPct = $("[data-cm-progress-pct]");
+      classSkipsVal = $("[data-cm-skips]");
+      classSpeedVal = $("[data-cm-speed]");
+      classTimerBtns = Array.from(shadow.querySelectorAll("[data-cm-timer]"));
+      classHoldBtn = $("[data-cm-hold-unlock]");
+      classHoldFill = $(".hold-fill");
+      classExitBtn = $("[data-cm-exit]");
+      const classCloseBtn = $(".class-close");
+
+      classCloseBtn.addEventListener("click", closeClassPanel);
+      classScrim.addEventListener("mousedown", (e) => {
+        if (e.target === classScrim) closeClassPanel();
+      });
+
+      for (const btn of classTimerBtns) {
+        btn.addEventListener("click", () => {
+          if (deps.startTimedClass) deps.startTimedClass(Number(btn.dataset.cmTimer));
+          drawClassPanel();
+        });
+      }
+
+      classExitBtn.addEventListener("click", () => {
+        closeClassPanel();
+        if (deps.toggleClassMode) deps.toggleClassMode();
+      });
+
+      classHoldBtn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        beginHoldUnlock();
+      });
+      classHoldBtn.addEventListener("pointerup", cancelHoldUnlock);
+      classHoldBtn.addEventListener("pointerleave", cancelHoldUnlock);
+      classHoldBtn.addEventListener("pointercancel", cancelHoldUnlock);
+    }
+
     function drawClassPanel() {
+      if (!classScrim) return;
       const s = deps.getSettings();
       const st = (deps.getModeStatus && deps.getModeStatus()) || {};
       const modesApi = root.YTDeclutter && root.YTDeclutter.modes;
@@ -986,6 +1097,7 @@
     function openClassPanel() {
       close();
       closeGhostHistory();
+      ensureClassModal();
       cancelHoldUnlock();
       classScrim.hidden = false;
       drawClassPanel();
@@ -993,85 +1105,70 @@
 
     function closeClassPanel() {
       cancelHoldUnlock();
-      classScrim.hidden = true;
+      if (classScrim) classScrim.hidden = true;
     }
-
-    classCloseBtn.addEventListener("click", closeClassPanel);
-    classScrim.addEventListener("mousedown", (e) => {
-      if (e.target === classScrim) closeClassPanel();
-    });
-
-    for (const btn of classTimerBtns) {
-      btn.addEventListener("click", () => {
-        if (deps.startTimedClass) deps.startTimedClass(Number(btn.dataset.cmTimer));
-        drawClassPanel();
-      });
-    }
-
-    classExitBtn.addEventListener("click", () => {
-      closeClassPanel();
-      if (deps.toggleClassMode) deps.toggleClassMode();
-    });
-
-    function beginHoldUnlock() {
-      if (holdAnimFrame) return;
-      holdStartMs = performance.now();
-      const tick = (now) => {
-        const pct = Math.min(100, ((now - holdStartMs) / HOLD_UNLOCK_MS) * 100);
-        classHoldFill.style.width = `${pct}%`;
-        if (pct >= 100) {
-          cancelHoldUnlock();
-          closeClassPanel();
-          if (deps.forceUnlockClass) deps.forceUnlockClass();
-          return;
-        }
-        holdAnimFrame = requestAnimationFrame(tick);
-      };
-      holdAnimFrame = requestAnimationFrame(tick);
-    }
-
-    classHoldBtn.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      beginHoldUnlock();
-    });
-    classHoldBtn.addEventListener("pointerup", cancelHoldUnlock);
-    classHoldBtn.addEventListener("pointerleave", cancelHoldUnlock);
-    classHoldBtn.addEventListener("pointercancel", cancelHoldUnlock);
 
     // ---------- Video Completion Prompt Modal ----------
     let pendingNextPlaylistUrl = "";
+
+    function ensureDoneModal() {
+      if (doneScrim) return;
+      const tpl = document.createElement("template");
+      tpl.innerHTML = `<div class="done-scrim" hidden>
+        <div class="pal done-pal" role="dialog" aria-label="video completed">
+          <div class="bar class-bar">
+            <kbd>done</kbd>
+            <span class="class-head-title">video completed · class mode unlocked</span>
+            <span class="esc done-close">esc</span>
+          </div>
+          <div class="done-actions">
+            <button type="button" class="done-btn primary" data-done-next hidden>next in playlist →</button>
+            <button type="button" class="done-btn" data-done-keep>keep class mode</button>
+            <button type="button" class="done-btn" data-done-exit>exit class mode</button>
+          </div>
+        </div>
+      </div>`;
+      shadow.append(tpl.content);
+
+      doneScrim = $(".done-scrim");
+      doneNextBtn = $("[data-done-next]");
+      const doneKeepBtn = $("[data-done-keep]");
+      const doneExitBtn = $("[data-done-exit]");
+      const doneCloseBtn = $(".done-close");
+
+      doneCloseBtn.addEventListener("click", closeClassCompletePrompt);
+      doneScrim.addEventListener("mousedown", (e) => {
+        if (e.target === doneScrim) closeClassCompletePrompt();
+      });
+      doneKeepBtn.addEventListener("click", () => {
+        closeClassCompletePrompt();
+        toast("staying in class mode");
+      });
+      doneExitBtn.addEventListener("click", () => {
+        closeClassCompletePrompt();
+        if (deps.exitClassAfterComplete) deps.exitClassAfterComplete();
+      });
+      doneNextBtn.addEventListener("click", () => {
+        const url = pendingNextPlaylistUrl;
+        closeClassCompletePrompt();
+        if (url) deps.navigate(url);
+      });
+    }
 
     function openClassCompletePrompt(opts = {}) {
       close();
       closeGhostHistory();
       closeClassPanel();
+      ensureDoneModal();
       pendingNextPlaylistUrl = opts.nextPlaylistUrl || "";
       doneNextBtn.hidden = !pendingNextPlaylistUrl;
       doneScrim.hidden = false;
     }
 
     function closeClassCompletePrompt() {
-      doneScrim.hidden = true;
+      if (doneScrim) doneScrim.hidden = true;
       pendingNextPlaylistUrl = "";
     }
-
-    doneCloseBtn.addEventListener("click", closeClassCompletePrompt);
-    doneScrim.addEventListener("mousedown", (e) => {
-      if (e.target === doneScrim) closeClassCompletePrompt();
-    });
-    doneKeepBtn.addEventListener("click", () => {
-      closeClassCompletePrompt();
-      toast("staying in class mode");
-    });
-    doneExitBtn.addEventListener("click", () => {
-      closeClassCompletePrompt();
-      if (deps.exitClassAfterComplete) deps.exitClassAfterComplete();
-    });
-    doneNextBtn.addEventListener("click", () => {
-      const url = pendingNextPlaylistUrl;
-      closeClassCompletePrompt();
-      if (url) deps.navigate(url);
-    });
 
     ghostBadge.addEventListener("click", () => {
       void openGhostHistory();
@@ -1091,7 +1188,7 @@
         if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && key === "k") {
           e.preventDefault();
           e.stopImmediatePropagation();
-          if (scrim.hidden) open();
+          if (!scrim || scrim.hidden) open();
           else close();
           return;
         }
@@ -1143,13 +1240,13 @@
       update() {
         drawRail();
         drawModeBadges();
-        if (!scrim.hidden) drawList();
-        if (!ghostScrim.hidden) drawGhostHistory();
-        if (!classScrim.hidden) drawClassPanel();
+        if (scrim && !scrim.hidden) drawList();
+        if (ghostScrim && !ghostScrim.hidden) drawGhostHistory();
+        if (classScrim && !classScrim.hidden) drawClassPanel();
       },
       updateBadges(status) {
         drawModeBadges(status);
-        if (!classScrim.hidden) drawClassPanel();
+        if (classScrim && !classScrim.hidden) drawClassPanel();
       },
       route() {
         drawRail();
@@ -1190,12 +1287,11 @@
       gap: 6px;
       padding: 5px 10px;
       border-radius: 999px;
-      background: var(--ytd-glass, rgba(17, 17, 17, 0.82));
-      backdrop-filter: var(--ytd-glass-filter);
-      -webkit-backdrop-filter: var(--ytd-glass-filter);
+      background: var(--ytd-surface, #151515);
+      border: 1px solid var(--ytd-line-2, #333333);
       color: var(--ytd-ink-2);
       font: 500 11.5px/1 var(--ytd-sans);
-      box-shadow: var(--ytd-glass-edge), var(--ytd-shadow);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.24);
       transition: color var(--ytd-fast) var(--ytd-ease), transform var(--ytd-fast) var(--ytd-ease);
     }
     .badge::before {
@@ -1529,12 +1625,11 @@
       transform: translateX(-50%);
       padding: 10px 16px;
       border-radius: 999px;
-      background: var(--ytd-glass, #141414);
-      backdrop-filter: var(--ytd-glass-filter);
-      -webkit-backdrop-filter: var(--ytd-glass-filter);
+      background: var(--ytd-surface, #151515);
+      border: 1px solid var(--ytd-line-2, #333333);
       color: var(--ytd-ink, #ecebe8);
       font: 400 13px/16px var(--ytd-sans);
-      box-shadow: var(--ytd-glass-edge), var(--ytd-shadow);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
       animation: rise-t 0.2s var(--ytd-ease);
     }
     .toast button {

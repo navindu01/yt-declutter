@@ -22,7 +22,7 @@
     writeCachedSettings,
   } = settingsApi;
 
-  const { scanAndTagDOM, isChannelRootPath } = classifierApi;
+  const { scanAndTagDOM, isChannelRootPath, isChannelPath } = classifierApi;
 
   let currentSettings = readCachedSettings();
   let mountedUi = null;
@@ -38,10 +38,14 @@
   let classRedirectInProgress = false;
   let internalSnapBackInProgress = false;
   let attachedVideoEl = null;
+  let videoHooksController = null;
+  let cachedLiveVideoId = "";
+  let cachedIsLive = false;
   let lastAppliedAutoVideoId = "";
   let lastAllowedPlaybackRate = 1;
   let classUntilMs = 0;
   let lastSerializedClassState = "";
+  let modeTimerIntervalId = 0;
 
   const SESSION_GHOST_VIDEOS_KEY = "__yt_declutter_ghost_videos_v1__";
   let ghostUntilMs = 0;
@@ -142,6 +146,7 @@
         }
         const until = Number(res && res[modesApi.CLASS_TIMER_STORAGE_KEY]);
         classUntilMs = Number.isFinite(until) && until > 0 ? until : 0;
+        syncModeRefreshTimer();
         if (mountedUi) mountedUi.updateBadges(getModeStatus());
       }
     );
@@ -171,6 +176,14 @@
     return Boolean(currentSettings.classMode || classEngine.isSingleVideoActive());
   }
 
+  function setAttrIfChanged(el, name, value) {
+    if (!el) return;
+    const str = String(value);
+    if (el.getAttribute(name) !== str) {
+      el.setAttribute(name, str);
+    }
+  }
+
   function syncClassDomAttributes() {
     const html = document.documentElement;
     if (!html) return;
@@ -182,8 +195,8 @@
         classEngine.isLocked() &&
         getCurrentVideoId() === classEngine.getLockedVideoId()
     );
-    html.setAttribute("data-ytd-class-active", String(active));
-    html.setAttribute("data-ytd-class-fullscreen-locked", String(fullscreenLocked));
+    setAttrIfChanged(html, "data-ytd-class-active", active);
+    setAttrIfChanged(html, "data-ytd-class-fullscreen-locked", fullscreenLocked);
   }
 
   function getCurrentVideoId() {
@@ -191,11 +204,38 @@
     return modesApi.extractVideoIdFromUrl(location.href);
   }
 
-  function isLiveStreamPage() {
-    return Boolean(
-      document.querySelector("ytd-watch-flexy .ytp-live-badge[disabled]") ||
-        document.querySelector("ytd-watch-flexy .ytp-live")
+  function isLiveStreamPage(videoId) {
+    const vid = videoId || getCurrentVideoId() || "";
+    if (vid && vid === cachedLiveVideoId) {
+      return cachedIsLive;
+    }
+    const live = Boolean(
+      document.querySelector("ytd-watch-flexy .ytp-live-badge[disabled], ytd-watch-flexy .ytp-live")
     );
+    if (vid) {
+      cachedLiveVideoId = vid;
+      cachedIsLive = live;
+    }
+    return live;
+  }
+
+  function syncModeRefreshTimer() {
+    const needsTimer = Boolean(
+      (currentSettings.ghostMode && ghostUntilMs > 0) ||
+        (currentSettings.classMode && classUntilMs > 0)
+    );
+    if (needsTimer && !modeTimerIntervalId) {
+      modeTimerIntervalId = window.setInterval(() => {
+        if (currentSettings.ghostMode && ghostUntilMs > 0) {
+          computeGhostState();
+        }
+        if (mountedUi) mountedUi.updateBadges(getModeStatus());
+        syncModeRefreshTimer();
+      }, 30000);
+    } else if (!needsTimer && modeTimerIntervalId) {
+      clearInterval(modeTimerIntervalId);
+      modeTimerIntervalId = 0;
+    }
   }
 
   function getCurrentChannelInfo() {
@@ -399,6 +439,7 @@
     chrome.storage.local.get(modesApi.GHOST_TIMER_STORAGE_KEY, (res) => {
       const val = Number(res && res[modesApi.GHOST_TIMER_STORAGE_KEY]);
       ghostUntilMs = Number.isFinite(val) && val > 0 ? val : 0;
+      syncModeRefreshTimer();
       if (mountedUi) mountedUi.updateBadges(getModeStatus());
     });
   }
@@ -678,42 +719,44 @@
     }
   }
 
-  function applyClassModeVideoControls(video) {
+  function applyClassModeVideoControls(video, opts) {
     if (!isClassModeActive() || !video || !modesApi) return;
+    const checkSpeedmaster = Boolean(opts && opts.checkSpeedmaster);
 
-    // Speed cap
+    // Speed cap (pure numeric check — zero DOM queries)
     if (modesApi.exceedsMaxSpeed(video.playbackRate, currentSettings.classModeMaxSpeed)) {
       const cap = modesApi.clampPlaybackSpeed(video.playbackRate, currentSettings.classModeMaxSpeed);
       video.playbackRate = cap;
       lastAllowedPlaybackRate = cap;
       showThrottledToast(`speed capped at ${modesApi.formatSpeed(cap)} in class mode`);
     } else if (currentSettings.classModeDisableHold2x) {
-      // Detect YouTube's press-and-hold 2x speedmaster gesture
-      const speedmaster = document.querySelector(".ytp-speedmaster-user-edu");
-      const speedmasterVisible =
-        speedmaster &&
-        window.getComputedStyle(speedmaster).display !== "none" &&
-        window.getComputedStyle(speedmaster).visibility !== "hidden";
-      if (speedmasterVisible && video.playbackRate >= 1.99) {
-        video.playbackRate = lastAllowedPlaybackRate <= 1.5 ? lastAllowedPlaybackRate : 1;
-        showThrottledToast("hold-for-2x disabled in class mode");
+      // Only query speedmaster UI on ratechange when rate hits ~2x (avoids getComputedStyle on every timeupdate)
+      if (checkSpeedmaster && video.playbackRate >= 1.99) {
+        const speedmaster = document.querySelector(".ytp-speedmaster-user-edu");
+        const speedmasterVisible = Boolean(
+          speedmaster &&
+            speedmaster.offsetParent !== null &&
+            window.getComputedStyle(speedmaster).visibility !== "hidden"
+        );
+        if (speedmasterVisible) {
+          video.playbackRate = lastAllowedPlaybackRate <= 1.5 ? lastAllowedPlaybackRate : 1;
+          showThrottledToast("hold-for-2x disabled in class mode");
+        }
       } else if (video.playbackRate < 1.99) {
         lastAllowedPlaybackRate = video.playbackRate;
       }
     }
 
-    // Disable autoplay toggle when hiding distractions
-    if (currentSettings.classModeHideDistractions) {
-      const autonav = document.querySelector('.ytp-autonav-toggle-button[aria-checked="true"]');
-      if (autonav && typeof autonav.click === "function") {
-        autonav.click();
-      }
-    }
-
-    // Per-video auto-mute & auto-captions
+    // Per-video one-shot controls (autoplay off, auto-mute, auto-captions)
     const vid = getCurrentVideoId();
     if (vid && vid !== lastAppliedAutoVideoId) {
       lastAppliedAutoVideoId = vid;
+      if (currentSettings.classModeHideDistractions) {
+        const autonav = document.querySelector('.ytp-autonav-toggle-button[aria-checked="true"]');
+        if (autonav && typeof autonav.click === "function") {
+          autonav.click();
+        }
+      }
       if (currentSettings.classModeAutoMute && !video.muted) {
         video.muted = true;
       }
@@ -727,23 +770,39 @@
   }
 
   function handleVideoTimeTick(video) {
-    if (internalSnapBackInProgress) return;
+    if (internalSnapBackInProgress || !video) return;
+
+    // Zero-cost fast path when neither Class Mode nor Ghost local history could possibly be active
+    const classActive = isClassModeActive();
+    const mayRecordGhost = Boolean(
+      currentSettings.enabled &&
+        currentSettings.ghostLocalHistory &&
+        (currentSettings.ghostMode ||
+          perVideoGhostIds.size > 0 ||
+          currentSettings.ghostAutoShorts ||
+          currentSettings.ghostAutoSearch ||
+          ghostChannels.length > 0)
+    );
+    if (!classActive && !mayRecordGhost) return;
+
     if (isAdPlaying()) return;
     const vid = getCurrentVideoId();
-    if (!vid || !video) return;
+    if (!vid) return;
 
-    // Ghost Mode local history periodic save
-    const ghost = computeGhostState();
-    if (ghost.active && currentSettings.ghostLocalHistory) {
+    // Ghost Mode local history periodic save (throttled to every 10s before calling computeGhostState)
+    if (mayRecordGhost) {
       const now = Date.now();
       if (now - lastGhostHistorySaveMs >= 10000) {
-        lastGhostHistorySaveMs = now;
-        void recordGhostHistory(vid, video);
+        const ghost = computeGhostState();
+        if (ghost.active) {
+          lastGhostHistorySaveMs = now;
+          void recordGhostHistory(vid, video);
+        }
       }
     }
 
     // Class Mode enforcement
-    if (!isClassModeActive() || !classEngine || !modesApi) return;
+    if (!classActive || !classEngine || !modesApi) return;
 
     // Record active playlist for course-mode lock when watching inside a playlist
     if (currentSettings.classModePlaylistLock && !classEngine.getLockedPlaylistId()) {
@@ -763,7 +822,7 @@
       videoId: vid,
       videoTimeMs,
       videoLengthMs,
-      isLive: isLiveStreamPage(),
+      isLive: isLiveStreamPage(vid),
       playbackSpeed: video.playbackRate || 1,
       nowWallMs: now,
       enforceSkipQuota: Boolean(currentSettings.classModeSkipQuota),
@@ -810,35 +869,57 @@
   function attachVideoHooks() {
     const video = document.querySelector("video.html5-main-video, ytd-watch-flexy video");
     if (!video || video === attachedVideoEl) return;
+    if (videoHooksController) {
+      videoHooksController.abort();
+    }
+    videoHooksController = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const listenerOpts = videoHooksController ? { signal: videoHooksController.signal } : undefined;
     attachedVideoEl = video;
 
-    video.addEventListener("timeupdate", () => handleVideoTimeTick(video));
-    video.addEventListener("seeking", () => handleVideoTimeTick(video));
-    video.addEventListener("ratechange", () => applyClassModeVideoControls(video));
-    video.addEventListener("playing", () => {
-      const vid = getCurrentVideoId();
-      syncTabGhostRule();
-      if (vid && computeGhostState().active && currentSettings.ghostLocalHistory) {
-        lastGhostHistorySaveMs = Date.now();
-        void recordGhostHistory(vid, video);
-      }
-      applyClassModeVideoControls(video);
-      syncClassDomAttributes();
-    });
-    video.addEventListener("ended", () => {
-      if (isAdPlaying()) return;
-      if (classEngine && classEngine.onPlaybackEnded(getCurrentVideoId())) {
-        handleClassVideoCompleted();
-      }
-    });
-    video.addEventListener("error", () => {
-      if (classEngine && classEngine.onPlaybackError(getCurrentVideoId())) {
-        persistClassState();
+    video.addEventListener("timeupdate", () => handleVideoTimeTick(video), listenerOpts);
+    video.addEventListener("seeking", () => handleVideoTimeTick(video), listenerOpts);
+    video.addEventListener(
+      "ratechange",
+      () => applyClassModeVideoControls(video, { checkSpeedmaster: true }),
+      listenerOpts
+    );
+    video.addEventListener(
+      "playing",
+      () => {
+        const vid = getCurrentVideoId();
+        cachedLiveVideoId = "";
+        syncTabGhostRule();
+        if (vid && computeGhostState().active && currentSettings.ghostLocalHistory) {
+          lastGhostHistorySaveMs = Date.now();
+          void recordGhostHistory(vid, video);
+        }
+        applyClassModeVideoControls(video, { checkSpeedmaster: true });
         syncClassDomAttributes();
-        syncPlayerButtons();
-        if (mountedUi) mountedUi.updateBadges(getModeStatus());
-      }
-    });
+      },
+      listenerOpts
+    );
+    video.addEventListener(
+      "ended",
+      () => {
+        if (isAdPlaying()) return;
+        if (classEngine && classEngine.onPlaybackEnded(getCurrentVideoId())) {
+          handleClassVideoCompleted();
+        }
+      },
+      listenerOpts
+    );
+    video.addEventListener(
+      "error",
+      () => {
+        if (classEngine && classEngine.onPlaybackError(getCurrentVideoId())) {
+          persistClassState();
+          syncClassDomAttributes();
+          syncPlayerButtons();
+          if (mountedUi) mountedUi.updateBadges(getModeStatus());
+        }
+      },
+      listenerOpts
+    );
   }
 
   // ---------- In-Player Ghost & Class Buttons (Morphe player bar controls) ----------
@@ -1102,9 +1183,10 @@
     const clean = sanitizeSettings(settings);
     currentSettings = clean;
     for (const [key, attr] of Object.entries(SETTING_ATTRIBUTE_MAP)) {
-      html.setAttribute(attr, String(clean[key]));
+      setAttrIfChanged(html, attr, clean[key]);
     }
     syncClassDomAttributes();
+    syncModeRefreshTimer();
     if (mountedUi) {
       mountedUi.update(clean);
     }
@@ -1245,6 +1327,46 @@
     item.toggleAttribute("active", location.pathname === "/results");
   }
 
+  function syncLiveChatState() {
+    const html = document.documentElement;
+    if (!html) return;
+    if (!location.pathname.startsWith("/watch")) {
+      setAttrIfChanged(html, "data-ytd-has-live-chat", false);
+      return;
+    }
+
+    const chatFrame = document.querySelector("ytd-watch-flexy ytd-live-chat-frame");
+    const hideLiveChat = Boolean(
+      currentSettings.enabled &&
+        (currentSettings.hideWatchLiveChat ||
+          currentSettings.watchFocus ||
+          (isClassModeActive() && currentSettings.classModeHideDistractions))
+    );
+
+    if (!chatFrame) {
+      setAttrIfChanged(html, "data-ytd-has-live-chat", false);
+      return;
+    }
+
+    const isExpanded = !chatFrame.hasAttribute("collapsed");
+    setAttrIfChanged(html, "data-ytd-has-live-chat", isExpanded && !hideLiveChat);
+
+    // RAM optimization: unload hidden live-chat iframe (saves 50-150MB of WebSocket/DOM memory)
+    const iframe = chatFrame.querySelector("iframe#chatframe, iframe");
+    if (!iframe) return;
+    if (hideLiveChat) {
+      const currentSrc = iframe.getAttribute("src") || "";
+      if (currentSrc && currentSrc !== "about:blank") {
+        iframe.dataset.ytdSavedSrc = currentSrc;
+        iframe.setAttribute("src", "about:blank");
+      }
+    } else if (iframe.dataset.ytdSavedSrc) {
+      const saved = iframe.dataset.ytdSavedSrc;
+      delete iframe.dataset.ytdSavedSrc;
+      iframe.setAttribute("src", saved);
+    }
+  }
+
   function pauseChannelTrailers() {
     if (!currentSettings.enabled || !currentSettings.hideChannelTrailer) return;
     const videos = document.querySelectorAll(
@@ -1256,6 +1378,9 @@
       }
       if (!video.muted) {
         video.muted = true;
+      }
+      if (video.autoplay) {
+        video.autoplay = false;
       }
     }
   }
@@ -1303,28 +1428,154 @@
     }
   }
 
-  let scanScheduled = false;
-  function scheduleScan() {
-    if (scanScheduled) return;
-    scanScheduled = true;
+  const SCAN_THROTTLE_MS = 160;
+  let scanTimer = 0;
+  const dirtyRegions = {
+    topbar: true,
+    sidebar: true,
+    watch: true,
+    channel: true,
+    player: true,
+    menu: false,
+  };
 
-    const run = () => {
-      scanScheduled = false;
-      scanAndTagDOM(document);
+  function runScan() {
+    scanTimer = 0;
+    const pathname = location.pathname;
+    const isWatchRoute = pathname.startsWith("/watch");
+    const isShortsRoute = pathname.startsWith("/shorts");
+    const isChannelRoute = isChannelPath ? isChannelPath(pathname) : isChannelRootPath(pathname);
+
+    const runTopbar = dirtyRegions.topbar && !currentSettings.hideTopBar;
+    const runSidebar = dirtyRegions.sidebar && currentSettings.sidebarMode === "youtube";
+    const runWatch =
+      dirtyRegions.watch &&
+      isWatchRoute &&
+      currentSettings.minimalWatchActions &&
+      !currentSettings.hideWatchActions;
+    const runChannel = dirtyRegions.channel && isChannelRoute;
+    const runPlayer = dirtyRegions.player && (isWatchRoute || isShortsRoute);
+    const runMenu = dirtyRegions.menu && Boolean(lastClickedMenuVideoId);
+
+    dirtyRegions.topbar = false;
+    dirtyRegions.sidebar = false;
+    dirtyRegions.watch = false;
+    dirtyRegions.channel = false;
+    dirtyRegions.player = false;
+    dirtyRegions.menu = false;
+
+    if (runTopbar || runSidebar || runWatch || runChannel) {
+      scanAndTagDOM(document, {
+        topbar: runTopbar,
+        sidebar: runSidebar,
+        watch: runWatch,
+        channel: runChannel,
+      });
+    }
+
+    if (runSidebar || currentSettings.sidebarMode !== "youtube") {
       syncSidebarSearch();
+    }
+    if (runChannel) {
       pauseChannelTrailers();
       maybeOpenChannelVideosTab();
+    }
+    if (runPlayer || (isWatchRoute && !attachedVideoEl)) {
       attachVideoHooks();
       syncPlayerButtons();
-      injectVideoMenuActions();
-      syncTabGhostRule();
-    };
-
-    if (typeof requestAnimationFrame === "function") {
-      requestAnimationFrame(run);
-    } else {
-      setTimeout(run, 16);
+      syncLiveChatState();
     }
+    if (runMenu) {
+      injectVideoMenuActions();
+    }
+    if (runPlayer || runWatch || runChannel) {
+      syncTabGhostRule();
+    }
+  }
+
+  function scheduleScan(flags, immediate = false) {
+    if (!flags) {
+      dirtyRegions.topbar = true;
+      dirtyRegions.sidebar = true;
+      dirtyRegions.watch = true;
+      dirtyRegions.channel = true;
+      dirtyRegions.player = true;
+      dirtyRegions.menu = Boolean(lastClickedMenuVideoId);
+    } else {
+      if (flags.topbar) dirtyRegions.topbar = true;
+      if (flags.sidebar) dirtyRegions.sidebar = true;
+      if (flags.watch) dirtyRegions.watch = true;
+      if (flags.channel) dirtyRegions.channel = true;
+      if (flags.player) dirtyRegions.player = true;
+      if (flags.menu) dirtyRegions.menu = true;
+    }
+
+    if (immediate) {
+      if (scanTimer) {
+        clearTimeout(scanTimer);
+        scanTimer = 0;
+      }
+      runScan();
+      return;
+    }
+
+    if (scanTimer) return;
+    scanTimer = window.setTimeout(runScan, SCAN_THROTTLE_MS);
+  }
+
+  function classifyMutationTarget(target) {
+    if (!target || target.nodeType !== 1) return null;
+    const tag = target.tagName;
+    if (tag === "YT-DECLUTTER-UI") return null;
+
+    // Ignore high-frequency regions we never classify (video HUD/captions, comments, feed card grids)
+    if (
+      target.closest(
+        "yt-declutter-ui, .ytp-caption-window-container, .ytp-tooltip, .ytp-progress-bar-container, ytd-comments, ytd-comment-thread-renderer"
+      )
+    ) {
+      return null;
+    }
+
+    if (tag === "YTD-APP" || tag === "YTD-PAGE-MANAGER") {
+      return { topbar: true, sidebar: true, watch: true, channel: true, player: true };
+    }
+    if (target.closest("ytd-popup-container")) {
+      return lastClickedMenuVideoId ? { menu: true } : null;
+    }
+    if (target.closest("ytd-guide-renderer, ytd-mini-guide-renderer")) {
+      return currentSettings.sidebarMode === "youtube" ? { sidebar: true } : null;
+    }
+    if (target.closest("ytd-masthead")) {
+      return !currentSettings.hideTopBar ? { topbar: true } : null;
+    }
+    if (target.closest("ytd-watch-metadata") || target.id === "below") {
+      return { watch: true };
+    }
+    if (target.closest("ytd-live-chat-frame, #chat-container, .ytp-right-controls")) {
+      return { player: true };
+    }
+    if (target.id === "secondary" && location.pathname.startsWith("/watch")) {
+      return { player: true };
+    }
+    if (target.closest('ytd-browse[page-subtype="channels"]')) {
+      // Ignore infinite-scroll video grid additions inside a channel's Videos tab
+      if (target.closest("ytd-rich-grid-row, ytd-grid-renderer")) {
+        return null;
+      }
+      return { channel: true };
+    }
+    if (target.closest("ytd-watch-flexy")) {
+      if (
+        !attachedVideoEl ||
+        !attachedVideoEl.isConnected ||
+        !document.querySelector(".ytd-player-btn")
+      ) {
+        return { player: true, watch: true };
+      }
+      return null;
+    }
+    return null;
   }
 
   function startObserver() {
@@ -1333,11 +1584,22 @@
     }
 
     const observer = new MutationObserver((mutations) => {
+      let anyDirty = false;
       for (const mutation of mutations) {
-        if (mutation.addedNodes && mutation.addedNodes.length > 0) {
-          scheduleScan();
-          return;
+        if (!mutation.addedNodes || mutation.addedNodes.length === 0) continue;
+        const flags = classifyMutationTarget(mutation.target);
+        if (flags) {
+          if (flags.topbar) dirtyRegions.topbar = true;
+          if (flags.sidebar) dirtyRegions.sidebar = true;
+          if (flags.watch) dirtyRegions.watch = true;
+          if (flags.channel) dirtyRegions.channel = true;
+          if (flags.player) dirtyRegions.player = true;
+          if (flags.menu) dirtyRegions.menu = true;
+          anyDirty = true;
         }
+      }
+      if (anyDirty && !scanTimer) {
+        scanTimer = window.setTimeout(runScan, SCAN_THROTTLE_MS);
       }
     });
 
@@ -1402,6 +1664,7 @@
         if (changes[modesApi.GHOST_TIMER_STORAGE_KEY]) {
           const val = Number(changes[modesApi.GHOST_TIMER_STORAGE_KEY].newValue);
           ghostUntilMs = Number.isFinite(val) && val > 0 ? val : 0;
+          syncModeRefreshTimer();
           if (mountedUi) mountedUi.updateBadges(getModeStatus());
         }
         if (changes[modesApi.GHOST_CHANNELS_STORAGE_KEY]) {
@@ -1411,6 +1674,7 @@
         if (changes[modesApi.CLASS_TIMER_STORAGE_KEY]) {
           const val = Number(changes[modesApi.CLASS_TIMER_STORAGE_KEY].newValue);
           classUntilMs = Number.isFinite(val) && val > 0 ? val : 0;
+          syncModeRefreshTimer();
           if (mountedUi) mountedUi.updateBadges(getModeStatus());
         }
         if (changes[modesApi.CLASS_STATE_STORAGE_KEY] && classEngine) {
@@ -1465,37 +1729,24 @@
   }
 
   // 5. Mount Shadow DOM UI and observe dynamic YouTube SPA renders
-  if (document.readyState === "loading") {
-    document.addEventListener(
-      "DOMContentLoaded",
-      () => {
-        mountOnce();
-        scanAndTagDOM(document);
-        syncSidebarSearch();
-        pauseChannelTrailers();
-        maybeOpenChannelVideosTab();
-        attachVideoHooks();
-        syncTabGhostRule();
-        enforceClassModeLockOnRoute();
-        startObserver();
-      },
-      { once: true }
-    );
-  } else {
+  function bootPage() {
     mountOnce();
-    scanAndTagDOM(document);
-    syncSidebarSearch();
-    pauseChannelTrailers();
-    maybeOpenChannelVideosTab();
-    attachVideoHooks();
+    scheduleScan(null, true);
     syncTabGhostRule();
     enforceClassModeLockOnRoute();
     startObserver();
   }
 
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bootPage, { once: true });
+  } else {
+    bootPage();
+  }
+
   const onRouteChange = () => {
     const newPath = location.pathname;
     const vid = getCurrentVideoId();
+    cachedLiveVideoId = "";
     if (lastPathname === "/results" && vid && currentSettings.ghostAutoSearch) {
       searchOpenedVideoId = vid;
     } else if (!vid || vid !== searchOpenedVideoId) {
@@ -1505,20 +1756,12 @@
 
     enforceClassModeLockOnRoute();
     syncTabGhostRule();
-    scheduleScan();
+    scheduleScan(null, true);
     if (mountedUi) mountedUi.route();
   };
 
-  // Refresh timed Ghost Mode badge & check expiry every 30s
-  window.setInterval(() => {
-    if (currentSettings.ghostMode && ghostUntilMs > 0) {
-      computeGhostState();
-      if (mountedUi) mountedUi.updateBadges(getModeStatus());
-    }
-  }, 30000);
-
   window.addEventListener("yt-navigate-finish", onRouteChange);
   window.addEventListener("yt-page-data-updated", onRouteChange);
-  window.addEventListener("yt-guide-data-updated", scheduleScan);
+  window.addEventListener("yt-guide-data-updated", () => scheduleScan({ sidebar: true }));
   window.addEventListener("popstate", onRouteChange);
 })(typeof globalThis !== "undefined" ? globalThis : window);

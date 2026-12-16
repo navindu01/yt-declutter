@@ -46,6 +46,7 @@
   const CHANNEL_JOIN_REGEX = /^(join|join this channel)$/i;
   const CHANNEL_COUNT_REGEX = /\b(subscribers?|videos?)\b/i;
   const CHANNEL_ROOT_PATH_REGEX = /^\/(@[^/]+|channel\/[^/]+|c\/[^/]+|user\/[^/]+)\/?$/i;
+  const CHANNEL_ANY_PATH_REGEX = /^\/(@[^/]+|channel\/[^/]+|c\/[^/]+|user\/[^/]+)(\/|$)/i;
 
   function normalizeText(value) {
     return (value || "").replace(/\s+/g, " ").trim();
@@ -274,6 +275,10 @@
     return CHANNEL_ROOT_PATH_REGEX.test(pathname || "");
   }
 
+  function isChannelPath(pathname) {
+    return CHANNEL_ANY_PATH_REGEX.test(pathname || "");
+  }
+
   function tagElementRole(el, role) {
     if (!el || !el.setAttribute) return;
     if (role) {
@@ -285,94 +290,102 @@
     }
   }
 
-  function scanAndTagDOM(doc) {
+  function scanAndTagDOM(doc, opts) {
     if (!doc || !doc.querySelectorAll) return;
 
-    // Tag top bar Create and Avatar buttons
-    const topbarButtons = doc.querySelectorAll(
-      "ytd-masthead #buttons > ytd-button-renderer, ytd-masthead #buttons > ytd-topbar-menu-button-renderer"
-    );
-    for (const btn of topbarButtons) {
-      if (isCreateTopbarButton(btn)) {
-        tagElementRole(btn, "top-create");
-      } else if (isAvatarTopbarButton(btn)) {
-        tagElementRole(btn, "top-avatar");
-      } else {
-        tagElementRole(btn, null);
+    const options = opts || {};
+    const scanTopbar = options.topbar !== false;
+    const scanSidebar = options.sidebar !== false;
+    const scanWatch = options.watch !== false;
+    const scanChannel = options.channel !== false;
+
+    // 1. Tag top bar Create and Avatar buttons
+    if (scanTopbar) {
+      const topbarButtons = doc.querySelectorAll(
+        "ytd-masthead #buttons > ytd-button-renderer, ytd-masthead #buttons > ytd-topbar-menu-button-renderer"
+      );
+      for (const btn of topbarButtons) {
+        if (isCreateTopbarButton(btn)) {
+          tagElementRole(btn, "top-create");
+        } else if (isAvatarTopbarButton(btn)) {
+          tagElementRole(btn, "top-avatar");
+        } else {
+          tagElementRole(btn, null);
+        }
       }
     }
 
-    // Tag sidebar entries (full + mini sidebar)
-    const fullGuideEntries = doc.querySelectorAll("ytd-guide-renderer ytd-guide-entry-renderer");
-    for (const entry of fullGuideEntries) {
-      tagElementRole(entry, isShortsEntry(entry) ? "sidebar-shorts" : null);
-    }
+    // 2. Tag sidebar entries & sections (skipped when sidebar is hidden or in Word Rail mode)
+    if (scanSidebar) {
+      const fullGuideEntries = doc.querySelectorAll("ytd-guide-renderer ytd-guide-entry-renderer");
+      for (const entry of fullGuideEntries) {
+        tagElementRole(entry, isShortsEntry(entry) ? "sidebar-shorts" : null);
+      }
 
-    const miniGuideEntries = doc.querySelectorAll(
-      "ytd-mini-guide-renderer ytd-mini-guide-entry-renderer"
-    );
-    for (const entry of miniGuideEntries) {
-      if (isShortsEntry(entry)) {
-        tagElementRole(entry, "sidebar-shorts");
-      } else if (isYouEntry(entry)) {
-        tagElementRole(entry, "sidebar-you");
-      } else {
-        tagElementRole(entry, null);
+      const miniGuideEntries = doc.querySelectorAll(
+        "ytd-mini-guide-renderer ytd-mini-guide-entry-renderer"
+      );
+      for (const entry of miniGuideEntries) {
+        if (isShortsEntry(entry)) {
+          tagElementRole(entry, "sidebar-shorts");
+        } else if (isYouEntry(entry)) {
+          tagElementRole(entry, "sidebar-you");
+        } else {
+          tagElementRole(entry, null);
+        }
+      }
+
+      const collapsibleSections = doc.querySelectorAll(
+        "ytd-guide-renderer ytd-guide-collapsible-section-entry-renderer"
+      );
+      for (const subsection of collapsibleSections) {
+        tagElementRole(subsection, classifyGuideSection(subsection));
+      }
+
+      const guideSections = doc.querySelectorAll(
+        "ytd-guide-renderer #sections > ytd-guide-section-renderer"
+      );
+      for (const section of guideSections) {
+        tagElementRole(section, classifyGuideSection(section));
       }
     }
 
-    // Tag collapsible subsections (e.g., "You" or "Subscriptions" embedded inside a section)
-    const collapsibleSections = doc.querySelectorAll(
-      "ytd-guide-renderer ytd-guide-collapsible-section-entry-renderer"
-    );
-    for (const subsection of collapsibleSections) {
-      const role = classifyGuideSection(subsection);
-      tagElementRole(subsection, role);
+    // 3. Tag noisy watch page action buttons (Download, Clip, Thanks, Ask, Remix)
+    if (scanWatch) {
+      const watchActions = doc.querySelectorAll(
+        "ytd-watch-metadata #actions ytd-button-renderer, ytd-watch-metadata #actions yt-button-view-model, ytd-watch-metadata #actions ytd-download-button-renderer"
+      );
+      for (const action of watchActions) {
+        tagElementRole(action, isWatchActionClutter(action) ? "watch-action-clutter" : null);
+      }
     }
 
-    // Tag top-level sidebar sections
-    const guideSections = doc.querySelectorAll(
-      "ytd-guide-renderer #sections > ytd-guide-section-renderer"
-    );
-    for (const section of guideSections) {
-      const role = classifyGuideSection(section);
-      tagElementRole(section, role);
-    }
+    // 4. Tag channel page tabs, Join buttons, and subscriber/video counts
+    if (scanChannel) {
+      const channelTabs = doc.querySelectorAll(
+        'ytd-browse[page-subtype="channels"] yt-tab-shape, ytd-browse[page-subtype="channels"] tp-yt-paper-tab'
+      );
+      for (const tab of channelTabs) {
+        tagElementRole(tab, classifyChannelTab(tab));
+      }
 
-    // Tag noisy watch page action buttons (Download, Clip, Thanks, Ask, Remix)
-    const watchActions = doc.querySelectorAll(
-      "ytd-watch-metadata #actions ytd-button-renderer, ytd-watch-metadata #actions yt-button-view-model, ytd-watch-metadata #actions ytd-download-button-renderer"
-    );
-    for (const action of watchActions) {
-      tagElementRole(action, isWatchActionClutter(action) ? "watch-action-clutter" : null);
-    }
+      const channelActions = doc.querySelectorAll(
+        'ytd-browse[page-subtype="channels"] yt-flexible-actions-view-model yt-button-view-model, ytd-browse[page-subtype="channels"] #page-header yt-button-view-model, ytd-browse[page-subtype="channels"] #channel-header ytd-button-renderer'
+      );
+      for (const btn of channelActions) {
+        tagElementRole(btn, isChannelJoinButton(btn) ? "channel-join" : null);
+      }
 
-    // Tag channel page tabs (Shorts & extra clutter tabs)
-    const channelTabs = doc.querySelectorAll(
-      'ytd-browse[page-subtype="channels"] yt-tab-shape, ytd-browse[page-subtype="channels"] tp-yt-paper-tab'
-    );
-    for (const tab of channelTabs) {
-      tagElementRole(tab, classifyChannelTab(tab));
-    }
-
-    // Tag channel header Join / Membership buttons
-    const channelActions = doc.querySelectorAll(
-      'ytd-browse[page-subtype="channels"] yt-flexible-actions-view-model yt-button-view-model, ytd-browse[page-subtype="channels"] #page-header yt-button-view-model, ytd-browse[page-subtype="channels"] #channel-header ytd-button-renderer'
-    );
-    for (const btn of channelActions) {
-      tagElementRole(btn, isChannelJoinButton(btn) ? "channel-join" : null);
-    }
-
-    // Tag channel header subscriber & video count metadata spans (and adjacent delimiter)
-    const channelMetaSpans = doc.querySelectorAll(
-      'ytd-browse[page-subtype="channels"] yt-content-metadata-view-model span[role="text"]'
-    );
-    for (const span of channelMetaSpans) {
-      const isCount = isChannelCountText(span.textContent);
-      tagElementRole(span, isCount ? "channel-count" : null);
-      const prev = span.previousElementSibling;
-      if (prev && prev.classList && prev.classList.contains("yt-content-metadata-view-model__delimiter")) {
-        tagElementRole(prev, isCount ? "channel-count" : null);
+      const channelMetaSpans = doc.querySelectorAll(
+        'ytd-browse[page-subtype="channels"] yt-content-metadata-view-model span[role="text"]'
+      );
+      for (const span of channelMetaSpans) {
+        const isCount = isChannelCountText(span.textContent);
+        tagElementRole(span, isCount ? "channel-count" : null);
+        const prev = span.previousElementSibling;
+        if (prev && prev.classList && prev.classList.contains("yt-content-metadata-view-model__delimiter")) {
+          tagElementRole(prev, isCount ? "channel-count" : null);
+        }
       }
     }
   }
@@ -388,6 +401,7 @@
     isChannelJoinButton,
     isChannelCountText,
     isChannelRootPath,
+    isChannelPath,
     scanAndTagDOM,
   };
 

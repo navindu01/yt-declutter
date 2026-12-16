@@ -96,8 +96,17 @@
   async function applyGlobalGhostRules(active) {
     if (typeof chrome === "undefined" || !chrome.declarativeNetRequest) return;
     try {
+      const globalIds = allRuleIds(GLOBAL_RULE_BASE);
+      if (chrome.declarativeNetRequest.getDynamicRules) {
+        const existing = await chrome.declarativeNetRequest.getDynamicRules();
+        const existingGlobalCount = existing.filter(
+          (r) => r.id >= GLOBAL_RULE_BASE && r.id < GLOBAL_RULE_BASE + globalIds.length
+        ).length;
+        if (active && existingGlobalCount === globalIds.length) return;
+        if (!active && existingGlobalCount === 0) return;
+      }
       await chrome.declarativeNetRequest.updateDynamicRules({
-        removeRuleIds: allRuleIds(GLOBAL_RULE_BASE),
+        removeRuleIds: globalIds,
         addRules: active ? buildGhostRules(GLOBAL_RULE_BASE, null, true) : [],
       });
     } catch {
@@ -412,10 +421,8 @@
     }
   }
 
-  // Ensure DNR rules match stored settings when service worker wakes up
-  if (typeof chrome !== "undefined" && chrome.declarativeNetRequest) {
-    void syncGhostDnrState();
-  }
+  // DNR rules persist across service-worker sleeps and are synced on install, startup,
+  // storage changes, alarms, and explicit ytd-ghost-sync messages — no wake-up churn needed.
 
   if (typeof module !== "undefined" && module.exports) {
     module.exports = {
