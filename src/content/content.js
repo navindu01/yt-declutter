@@ -40,6 +40,8 @@
   let attachedVideoEl = null;
   let lastAppliedAutoVideoId = "";
   let lastAllowedPlaybackRate = 1;
+  let classUntilMs = 0;
+  let lastSerializedClassState = "";
 
   const SESSION_GHOST_VIDEOS_KEY = "__yt_declutter_ghost_videos_v1__";
   let ghostUntilMs = 0;
@@ -110,9 +112,58 @@
           globalThis.localStorage.removeItem(modesApi.CLASS_STATE_LOCAL_KEY);
         }
       }
+      if (
+        serialized !== lastSerializedClassState &&
+        typeof chrome !== "undefined" &&
+        chrome.storage &&
+        chrome.storage.local
+      ) {
+        lastSerializedClassState = serialized;
+        chrome.storage.local.set({ [modesApi.CLASS_STATE_STORAGE_KEY]: serialized });
+      }
     } catch {
       // Ignore storage errors
     }
+  }
+
+  function syncClassStateFromSharedStorage() {
+    if (!classEngine || !modesApi || typeof chrome === "undefined" || !chrome.storage || !chrome.storage.local) {
+      return;
+    }
+    chrome.storage.local.get(
+      [modesApi.CLASS_STATE_STORAGE_KEY, modesApi.CLASS_TIMER_STORAGE_KEY],
+      (res) => {
+        const saved = res && res[modesApi.CLASS_STATE_STORAGE_KEY];
+        if (typeof saved === "string" && saved && saved !== lastSerializedClassState) {
+          lastSerializedClassState = saved;
+          classEngine.restoreState(saved, Date.now(), Number(currentSettings.classModeSkipWindow) || 10);
+          syncClassDomAttributes();
+          enforceClassModeLockOnRoute();
+        }
+        const until = Number(res && res[modesApi.CLASS_TIMER_STORAGE_KEY]);
+        classUntilMs = Number.isFinite(until) && until > 0 ? until : 0;
+        if (mountedUi) mountedUi.updateBadges(getModeStatus());
+      }
+    );
+  }
+
+  function isAdPlaying() {
+    return Boolean(
+      document.querySelector(
+        ".html5-video-player.ad-showing, .html5-video-player.ad-interrupting, .ytp-ad-player-overlay"
+      )
+    );
+  }
+
+  function getNextPlaylistVideoUrl() {
+    const curList = modesApi && modesApi.extractPlaylistIdFromUrl(location.href);
+    if (!curList) return "";
+    const nextBtn = document.querySelector(".ytp-next-button[href]");
+    const href = nextBtn && nextBtn.getAttribute("href");
+    if (href && href.includes(`list=${curList}`)) {
+      return href;
+    }
+    return "";
   }
 
   function isClassModeActive() {
@@ -358,13 +409,31 @@
       ghost.active && ghost.reason === "session" && ghostUntilMs > Date.now()
         ? Math.ceil((ghostUntilMs - Date.now()) / 60000)
         : 0;
+    const classActive = isClassModeActive();
+    const classRemainingMin =
+      classActive && currentSettings.classMode && classUntilMs > Date.now()
+        ? Math.ceil((classUntilMs - Date.now()) / 60000)
+        : 0;
+    const maxSkips = Number(currentSettings.classModeMaxSkips) || 0;
+    const winMin = Number(currentSettings.classModeSkipWindow) || 10;
+    const classSkipsLeft = classEngine
+      ? classEngine.getRemainingSkips(Date.now(), maxSkips, winMin)
+      : maxSkips;
+    const classNextResetMs = classEngine ? classEngine.getNextSkipResetMs(Date.now(), winMin) : 0;
+
     return {
       ghostActive: ghost.active,
       ghostReason: ghost.reason,
       ghostRemainingMin: remainingMin,
-      classActive: isClassModeActive(),
-      classLocked: Boolean(isClassModeActive() && classEngine && classEngine.isLocked()),
+      classActive,
+      classLocked: Boolean(classActive && classEngine && classEngine.isLocked()),
       classSingleVideo: Boolean(classEngine && classEngine.isSingleVideoActive()),
+      classPlaylistId: (classEngine && classEngine.getLockedPlaylistId()) || "",
+      classProgressPct: classEngine ? classEngine.getProgressPercent() : 0,
+      classRemainingMin,
+      classSkipQuotaEnabled: Boolean(currentSettings.classModeSkipQuota),
+      classSkipsLeft,
+      classNextResetMs,
     };
   }
 
@@ -429,6 +498,55 @@
       return;
     }
     toggleGhostMode();
+  }
+
+  function startTimedClass(minutes) {
+    const mins = String(minutes);
+    classUntilMs = Date.now() + Number(minutes) * 60000;
+    commitSettings({ classMode: true, classModeTimer: mins });
+    syncClassDomAttributes();
+    showThrottledToast(`class mode timer set for ${minutes}m`, true);
+    if (mountedUi) mountedUi.updateBadges(getModeStatus());
+  }
+
+  function forceUnlockClassMode() {
+    if (!classEngine) return;
+    classEngine.resetAll();
+    classUntilMs = 0;
+    persistClassState();
+    commitSettings({ classMode: false });
+    syncClassDomAttributes();
+    syncPlayerButtons();
+    if (mountedUi) mountedUi.updateBadges(getModeStatus());
+    showThrottledToast("class mode unlocked", true);
+  }
+
+  function exitClassAfterComplete() {
+    if (!classEngine) return;
+    classEngine.resetAll();
+    classUntilMs = 0;
+    persistClassState();
+    commitSettings({ classMode: false });
+    syncClassDomAttributes();
+    syncPlayerButtons();
+    if (mountedUi) mountedUi.updateBadges(getModeStatus());
+    showThrottledToast("class mode off", true);
+  }
+
+  function handleClassVideoCompleted() {
+    const nextPlaylistUrl = currentSettings.classModePlaylistLock ? getNextPlaylistVideoUrl() : "";
+    const wasSingleOnly = !currentSettings.classMode;
+    persistClassState();
+    syncClassDomAttributes();
+    syncPlayerButtons();
+    if (mountedUi) {
+      mountedUi.updateBadges(getModeStatus());
+      if (wasSingleOnly) {
+        mountedUi.toast("video completed · class mode finished");
+      } else {
+        mountedUi.openClassCompletePrompt({ nextPlaylistUrl });
+      }
+    }
   }
 
   function toggleClassMode() {
@@ -610,6 +728,7 @@
 
   function handleVideoTimeTick(video) {
     if (internalSnapBackInProgress) return;
+    if (isAdPlaying()) return;
     const vid = getCurrentVideoId();
     if (!vid || !video) return;
 
@@ -625,6 +744,14 @@
 
     // Class Mode enforcement
     if (!isClassModeActive() || !classEngine || !modesApi) return;
+
+    // Record active playlist for course-mode lock when watching inside a playlist
+    if (currentSettings.classModePlaylistLock && !classEngine.getLockedPlaylistId()) {
+      const listId = modesApi.extractPlaylistIdFromUrl(location.href);
+      if (listId) {
+        classEngine.setLockedPlaylistId(listId);
+      }
+    }
 
     applyClassModeVideoControls(video);
 
@@ -670,10 +797,7 @@
       );
       persistClassState();
     } else if (decision.type === modesApi.DecisionType.COMPLETED) {
-      persistClassState();
-      syncClassDomAttributes();
-      syncPlayerButtons();
-      showThrottledToast("video completed · class mode unlocked", true);
+      handleClassVideoCompleted();
     } else if (now - lastClassPersistMs >= 10000) {
       lastClassPersistMs = now;
       persistClassState();
@@ -702,12 +826,9 @@
       syncClassDomAttributes();
     });
     video.addEventListener("ended", () => {
+      if (isAdPlaying()) return;
       if (classEngine && classEngine.onPlaybackEnded(getCurrentVideoId())) {
-        persistClassState();
-        syncClassDomAttributes();
-        syncPlayerButtons();
-        showThrottledToast("video completed · class mode unlocked", true);
-        if (mountedUi) mountedUi.updateBadges(getModeStatus());
+        handleClassVideoCompleted();
       }
     });
     video.addEventListener("error", () => {
@@ -935,10 +1056,41 @@
           e.stopImmediatePropagation();
           showThrottledToast(`speed capped at ${modesApi.formatSpeed(cap)} in class mode`);
         }
+        return;
+      }
+
+      // Block held Spacebar 2x speedmaster gesture
+      if (currentSettings.classModeDisableHold2x && e.code === "Space" && e.repeat) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        showThrottledToast("hold-for-2x disabled in class mode");
       }
     },
     true
   );
+
+  // Block mouse/pointer long-press 2x speedmaster on the video player
+  let holdGuardTimer = 0;
+  document.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (!isClassModeActive() || !currentSettings.classModeDisableHold2x) return;
+      const inPlayer = e.target && e.target.closest && e.target.closest(".html5-video-player");
+      const inControls = e.target && e.target.closest && e.target.closest(".ytp-chrome-bottom, .ytp-chrome-top");
+      if (!inPlayer || inControls) return;
+      clearTimeout(holdGuardTimer);
+      holdGuardTimer = window.setTimeout(() => {
+        if (attachedVideoEl && attachedVideoEl.playbackRate >= 1.99) {
+          attachedVideoEl.playbackRate = lastAllowedPlaybackRate <= 1.5 ? lastAllowedPlaybackRate : 1;
+          showThrottledToast("hold-for-2x disabled in class mode");
+        }
+      }, 320);
+    },
+    true
+  );
+  for (const evt of ["pointerup", "pointercancel"]) {
+    document.addEventListener(evt, () => clearTimeout(holdGuardTimer), true);
+  }
 
   restoreClassState();
   void loadGhostChannels();
@@ -1204,6 +1356,9 @@
       startTimedGhost,
       playVideoInGhost: playVideoInGhostMode,
       toggleClassMode,
+      startTimedClass,
+      forceUnlockClass: forceUnlockClassMode,
+      exitClassAfterComplete,
       showClassStatus,
       getModeStatus,
       loadGhostHistory,
@@ -1225,6 +1380,7 @@
   // 1. Immediately apply cached settings at document_start to prevent flicker
   applySettingsToDocument(currentSettings);
   syncGhostTimerFromStorage();
+  syncClassStateFromSharedStorage();
 
   // 2. Load authoritative settings from chrome.storage.sync
   loadSettings().then((settings) => {
@@ -1251,6 +1407,26 @@
         if (changes[modesApi.GHOST_CHANNELS_STORAGE_KEY]) {
           ghostChannels = modesApi.sanitizeGhostChannels(changes[modesApi.GHOST_CHANNELS_STORAGE_KEY].newValue);
           syncTabGhostRule();
+        }
+        if (changes[modesApi.CLASS_TIMER_STORAGE_KEY]) {
+          const val = Number(changes[modesApi.CLASS_TIMER_STORAGE_KEY].newValue);
+          classUntilMs = Number.isFinite(val) && val > 0 ? val : 0;
+          if (mountedUi) mountedUi.updateBadges(getModeStatus());
+        }
+        if (changes[modesApi.CLASS_STATE_STORAGE_KEY] && classEngine) {
+          const nextState = changes[modesApi.CLASS_STATE_STORAGE_KEY].newValue || "";
+          if (nextState !== lastSerializedClassState) {
+            lastSerializedClassState = nextState;
+            if (!nextState) {
+              classEngine.resetAll();
+            } else {
+              classEngine.restoreState(nextState, Date.now(), Number(currentSettings.classModeSkipWindow) || 10);
+            }
+            syncClassDomAttributes();
+            syncPlayerButtons();
+            enforceClassModeLockOnRoute();
+            if (mountedUi) mountedUi.updateBadges(getModeStatus());
+          }
         }
         return;
       }

@@ -553,13 +553,22 @@ test("ClassModeEngine enforces video lock, rolling skip quota, scrub blocking, f
   assert.equal(s3.shouldSnapBack, true);
   assert.equal(s3.snapBackToMs, 30_000);
 
-  // Serialization & restore preserves lock, resume position, and active quota tokens
+  // Serialization & restore preserves lock, resume position, playlist ID, progress %, and active quota tokens
+  engine.setLockedPlaylistId("PLcourse123");
   const saved = engine.serializeState(baseWall + 19_000, 10);
   const restored = new modes.ClassModeEngine();
   restored.restoreState(saved, baseWall + 25_000, 10);
   assert.equal(restored.getLockedVideoId(), "vidA1234567");
+  assert.equal(restored.getLockedPlaylistId(), "PLcourse123");
   assert.equal(restored.getLockedResumeSeconds(), 30);
+  assert.equal(restored.getProgressPercent(), 5);
   assert.equal(restored.getRemainingSkips(baseWall + 25_000, 2, 10), 0);
+
+  assert.equal(
+    modes.extractPlaylistIdFromUrl("https://www.youtube.com/watch?v=abc12345678&list=PLcourse123"),
+    "PLcourse123"
+  );
+  assert.equal(modes.extractPlaylistIdFromUrl("https://www.youtube.com/watch?v=abc12345678"), null);
 
   // Playback completion unlocks cleanly
   assert.equal(restored.onPlaybackEnded("vidA1234567"), true);

@@ -747,22 +747,76 @@ html[data-ytd-enabled="true"][data-ytd-sidebar-mode="hidden"] ytd-page-manager#p
   margin-left: 0 !important;
 }
 
-/* Word Rail mode reserves a clean 176px lane on desktop viewports */
-html[data-ytd-enabled="true"][data-ytd-sidebar-mode="rail"] ytd-app {
-  --ytd-mini-guide-width: 0px !important;
-  --app-drawer-width: 0px !important;
-}
-
+/* Word Rail mode reserves a clean 176px lane on desktop viewports (including fixed playlist headers) */
 @media (min-width: 1000px) {
+  html[data-ytd-enabled="true"][data-ytd-sidebar-mode="rail"] ytd-app {
+    --ytd-mini-guide-width: 176px !important;
+    --app-drawer-width: 176px !important;
+  }
+
   html[data-ytd-enabled="true"][data-ytd-sidebar-mode="rail"] ytd-page-manager#page-manager {
     margin-left: 176px !important;
+  }
+
+  /* Offset ONLY the outer fixed playlist header container (never its relative inner card) */
+  html[data-ytd-enabled="true"][data-ytd-sidebar-mode="rail"] ytd-browse[page-subtype="playlist"] ytd-playlist-header-renderer.ytd-browse,
+  html[data-ytd-enabled="true"][data-ytd-sidebar-mode="rail"] ytd-browse[page-subtype="playlist"] ytd-playlist-sidebar-renderer {
+    left: 176px !important;
+  }
+
+  html[data-ytd-enabled="true"][data-ytd-sidebar-mode="rail"] ytd-browse[page-subtype="playlist"] .immersive-header-container.ytd-playlist-header-renderer {
+    left: 0 !important;
   }
 }
 
 @media (max-width: 999px) {
+  html[data-ytd-enabled="true"][data-ytd-sidebar-mode="rail"] ytd-app {
+    --ytd-mini-guide-width: 0px !important;
+    --app-drawer-width: 0px !important;
+  }
+
   html[data-ytd-enabled="true"][data-ytd-sidebar-mode="rail"] ytd-page-manager#page-manager {
     margin-left: 0 !important;
   }
+
+  html[data-ytd-enabled="true"][data-ytd-sidebar-mode="rail"] ytd-browse[page-subtype="playlist"] ytd-playlist-header-renderer.ytd-browse,
+  html[data-ytd-enabled="true"][data-ytd-sidebar-mode="rail"] ytd-browse[page-subtype="playlist"] ytd-playlist-sidebar-renderer {
+    left: 0px !important;
+  }
+}
+
+/* Also ensure playlist fixed headers sit flush when sidebar is completely hidden */
+html[data-ytd-enabled="true"][data-ytd-sidebar-mode="hidden"] ytd-browse[page-subtype="playlist"] ytd-playlist-header-renderer.ytd-browse,
+html[data-ytd-enabled="true"][data-ytd-sidebar-mode="hidden"] ytd-browse[page-subtype="playlist"] ytd-playlist-sidebar-renderer {
+  left: 0px !important;
+}
+
+/* On YouTube's own sidebar mode, push playlist fixed headers right of the open persistent drawer */
+@media (min-width: 1313px) {
+  html[data-ytd-enabled="true"][data-ytd-sidebar-mode="youtube"] ytd-app[guide-persistent-and-visible] ytd-browse[page-subtype="playlist"] ytd-playlist-header-renderer.ytd-browse {
+    left: var(--app-drawer-width, 240px) !important;
+  }
+}
+
+/* Prevent playlist first video title from clipping under sticky filter chips when top bar is hidden */
+html[data-ytd-enabled="true"][data-ytd-hide-top-bar="true"] ytd-browse[page-subtype="playlist"] ytd-playlist-video-list-renderer {
+  padding-top: 14px !important;
+}
+
+/* Fullscreen playback must ALWAYS fill 100% width with zero left sidebar/rail gap */
+html[data-ytd-fullscreen] ytd-app,
+html:has(:fullscreen) ytd-app,
+html[data-ytd-enabled="true"] ytd-app[fullscreen],
+html[data-ytd-enabled="true"] ytd-app:has(ytd-watch-flexy[fullscreen]) {
+  --ytd-mini-guide-width: 0px !important;
+  --app-drawer-width: 0px !important;
+}
+
+html[data-ytd-fullscreen] ytd-page-manager#page-manager,
+html:has(:fullscreen) ytd-page-manager#page-manager,
+html[data-ytd-enabled="true"] ytd-app[fullscreen] ytd-page-manager#page-manager,
+html[data-ytd-enabled="true"] ytd-app:has(ytd-watch-flexy[fullscreen]) ytd-page-manager#page-manager {
+  margin-left: 0 !important;
 }
 
 /* ==========================================================================

@@ -140,6 +140,63 @@
             </span>
           </div>
         </div>
+      </div>
+      <div class="class-scrim" hidden>
+        <div class="pal class-pal" role="dialog" aria-label="class mode status">
+          <div class="bar class-bar">
+            <kbd>class</kbd>
+            <span class="class-head-title">study focus mode</span>
+            <span class="esc class-close">esc</span>
+          </div>
+          <div class="class-body">
+            <div class="class-stat-row">
+              <span class="class-stat-label">status</span>
+              <span class="class-stat-val" data-cm-status>ready</span>
+            </div>
+            <div class="class-progress-wrap" data-cm-progress-wrap hidden>
+              <span class="class-progress-bar"><i data-cm-progress-fill></i></span>
+              <span class="class-progress-pct" data-cm-progress-pct>0%</span>
+            </div>
+            <div class="class-stat-row">
+              <span class="class-stat-label">forward skips</span>
+              <span class="class-stat-val" data-cm-skips>—</span>
+            </div>
+            <div class="class-stat-row">
+              <span class="class-stat-label">speed cap</span>
+              <span class="class-stat-val" data-cm-speed>—</span>
+            </div>
+            <div class="class-stat-row">
+              <span class="class-stat-label">study timer</span>
+              <span class="ghost-timers">
+                <button type="button" class="tchip" data-cm-timer="25">25m</button>
+                <button type="button" class="tchip" data-cm-timer="45">45m</button>
+                <button type="button" class="tchip" data-cm-timer="60">60m</button>
+              </span>
+            </div>
+          </div>
+          <div class="ghost-foot">
+            <button type="button" class="hold-btn" data-cm-hold-unlock hidden>
+              <i class="hold-fill"></i>
+              <span>hold 3s for emergency unlock</span>
+            </button>
+            <button type="button" class="foot-link" data-cm-exit hidden>turn class mode off</button>
+            <span class="class-foot-hint">alt+shift+c</span>
+          </div>
+        </div>
+      </div>
+      <div class="done-scrim" hidden>
+        <div class="pal done-pal" role="dialog" aria-label="video completed">
+          <div class="bar class-bar">
+            <kbd>done</kbd>
+            <span class="class-head-title">video completed · class mode unlocked</span>
+            <span class="esc done-close">esc</span>
+          </div>
+          <div class="done-actions">
+            <button type="button" class="done-btn primary" data-done-next hidden>next in playlist →</button>
+            <button type="button" class="done-btn" data-done-keep>keep class mode</button>
+            <button type="button" class="done-btn" data-done-exit>exit class mode</button>
+          </div>
+        </div>
       </div>`;
 
     document.documentElement.append(host);
@@ -164,6 +221,23 @@
     const ghostTabs = Array.from(shadow.querySelectorAll("[data-gtab]"));
     const ghostTimerBtns = Array.from(shadow.querySelectorAll("[data-gtimer]"));
     const ghostCurChannelBtn = $("[data-gch-cur]");
+    const classScrim = $(".class-scrim");
+    const classStatusVal = $("[data-cm-status]");
+    const classProgWrap = $("[data-cm-progress-wrap]");
+    const classProgFill = $("[data-cm-progress-fill]");
+    const classProgPct = $("[data-cm-progress-pct]");
+    const classSkipsVal = $("[data-cm-skips]");
+    const classSpeedVal = $("[data-cm-speed]");
+    const classTimerBtns = Array.from(shadow.querySelectorAll("[data-cm-timer]"));
+    const classHoldBtn = $("[data-cm-hold-unlock]");
+    const classHoldFill = $(".hold-fill");
+    const classExitBtn = $("[data-cm-exit]");
+    const classCloseBtn = $(".class-close");
+    const doneScrim = $(".done-scrim");
+    const doneNextBtn = $("[data-done-next]");
+    const doneKeepBtn = $("[data-done-keep]");
+    const doneExitBtn = $("[data-done-exit]");
+    const doneCloseBtn = $(".done-close");
 
     // Keep wheel scrolling inside the search modal when open
     scrim.addEventListener(
@@ -835,18 +909,176 @@
       }
 
       if (showClass) {
-        const suffix = st.classLocked ? " · locked" : "";
-        classBadge.textContent = `class${suffix}`;
-        classBadge.title = "Class mode active — click for status";
+        const parts = ["class"];
+        if (st.classLocked) {
+          parts.push(st.classProgressPct > 0 ? `${st.classProgressPct}%` : "locked");
+        }
+        if (st.classRemainingMin > 0) {
+          parts.push(`${st.classRemainingMin}m`);
+        }
+        if (st.classSkipQuotaEnabled && typeof st.classSkipsLeft === "number") {
+          parts.push(`${st.classSkipsLeft} ${st.classSkipsLeft === 1 ? "skip" : "skips"}`);
+        }
+        classBadge.textContent = parts.join(" · ");
+        classBadge.title = "Class mode active — click for panel";
       }
     }
+
+    // ---------- Interactive Class Mode Panel & Hold-3s Emergency Unlock ----------
+    let holdAnimFrame = 0;
+    let holdStartMs = 0;
+    const HOLD_UNLOCK_MS = 3000;
+
+    function cancelHoldUnlock() {
+      if (holdAnimFrame) {
+        cancelAnimationFrame(holdAnimFrame);
+        holdAnimFrame = 0;
+      }
+      holdStartMs = 0;
+      if (classHoldFill) classHoldFill.style.width = "0%";
+    }
+
+    function drawClassPanel() {
+      const s = deps.getSettings();
+      const st = (deps.getModeStatus && deps.getModeStatus()) || {};
+      const modesApi = root.YTDeclutter && root.YTDeclutter.modes;
+
+      const statusText = st.classLocked
+        ? st.classSingleVideo
+          ? "locked (single video)"
+          : st.classPlaylistId
+          ? "locked (playlist course)"
+          : "locked until finished"
+        : st.classRemainingMin > 0
+        ? `active · ${st.classRemainingMin}m left`
+        : "active · ready";
+      classStatusVal.textContent = statusText;
+
+      if (st.classLocked && st.classProgressPct > 0) {
+        classProgWrap.hidden = false;
+        classProgFill.style.width = `${st.classProgressPct}%`;
+        classProgPct.textContent = `${st.classProgressPct}%`;
+      } else {
+        classProgWrap.hidden = true;
+      }
+
+      if (s.classModeSkipQuota) {
+        const resetSuffix =
+          st.classNextResetMs > 0 && modesApi
+            ? ` (resets in ${modesApi.formatCountdown(st.classNextResetMs)})`
+            : "";
+        classSkipsVal.textContent = `${st.classSkipsLeft}/${s.classModeMaxSkips} left${resetSuffix}`;
+      } else {
+        classSkipsVal.textContent = "unlimited";
+      }
+
+      classSpeedVal.textContent =
+        s.classModeMaxSpeed === "unlimited" ? "unlimited" : `max ${s.classModeMaxSpeed}x`;
+
+      for (const btn of classTimerBtns) {
+        btn.classList.toggle("on", s.classMode && s.classModeTimer === btn.dataset.cmTimer && st.classRemainingMin > 0);
+      }
+
+      classHoldBtn.hidden = !st.classLocked;
+      classExitBtn.hidden = Boolean(st.classLocked);
+    }
+
+    function openClassPanel() {
+      close();
+      closeGhostHistory();
+      cancelHoldUnlock();
+      classScrim.hidden = false;
+      drawClassPanel();
+    }
+
+    function closeClassPanel() {
+      cancelHoldUnlock();
+      classScrim.hidden = true;
+    }
+
+    classCloseBtn.addEventListener("click", closeClassPanel);
+    classScrim.addEventListener("mousedown", (e) => {
+      if (e.target === classScrim) closeClassPanel();
+    });
+
+    for (const btn of classTimerBtns) {
+      btn.addEventListener("click", () => {
+        if (deps.startTimedClass) deps.startTimedClass(Number(btn.dataset.cmTimer));
+        drawClassPanel();
+      });
+    }
+
+    classExitBtn.addEventListener("click", () => {
+      closeClassPanel();
+      if (deps.toggleClassMode) deps.toggleClassMode();
+    });
+
+    function beginHoldUnlock() {
+      if (holdAnimFrame) return;
+      holdStartMs = performance.now();
+      const tick = (now) => {
+        const pct = Math.min(100, ((now - holdStartMs) / HOLD_UNLOCK_MS) * 100);
+        classHoldFill.style.width = `${pct}%`;
+        if (pct >= 100) {
+          cancelHoldUnlock();
+          closeClassPanel();
+          if (deps.forceUnlockClass) deps.forceUnlockClass();
+          return;
+        }
+        holdAnimFrame = requestAnimationFrame(tick);
+      };
+      holdAnimFrame = requestAnimationFrame(tick);
+    }
+
+    classHoldBtn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      beginHoldUnlock();
+    });
+    classHoldBtn.addEventListener("pointerup", cancelHoldUnlock);
+    classHoldBtn.addEventListener("pointerleave", cancelHoldUnlock);
+    classHoldBtn.addEventListener("pointercancel", cancelHoldUnlock);
+
+    // ---------- Video Completion Prompt Modal ----------
+    let pendingNextPlaylistUrl = "";
+
+    function openClassCompletePrompt(opts = {}) {
+      close();
+      closeGhostHistory();
+      closeClassPanel();
+      pendingNextPlaylistUrl = opts.nextPlaylistUrl || "";
+      doneNextBtn.hidden = !pendingNextPlaylistUrl;
+      doneScrim.hidden = false;
+    }
+
+    function closeClassCompletePrompt() {
+      doneScrim.hidden = true;
+      pendingNextPlaylistUrl = "";
+    }
+
+    doneCloseBtn.addEventListener("click", closeClassCompletePrompt);
+    doneScrim.addEventListener("mousedown", (e) => {
+      if (e.target === doneScrim) closeClassCompletePrompt();
+    });
+    doneKeepBtn.addEventListener("click", () => {
+      closeClassCompletePrompt();
+      toast("staying in class mode");
+    });
+    doneExitBtn.addEventListener("click", () => {
+      closeClassCompletePrompt();
+      if (deps.exitClassAfterComplete) deps.exitClassAfterComplete();
+    });
+    doneNextBtn.addEventListener("click", () => {
+      const url = pendingNextPlaylistUrl;
+      closeClassCompletePrompt();
+      if (url) deps.navigate(url);
+    });
 
     ghostBadge.addEventListener("click", () => {
       void openGhostHistory();
     });
 
     classBadge.addEventListener("click", () => {
-      if (deps.showClassStatus) deps.showClassStatus();
+      openClassPanel();
     });
 
     // Global keyboard shortcuts:
@@ -898,9 +1130,13 @@
       true
     );
 
-    // Hide word rail & badges during fullscreen playback
+    // Hide word rail & badges during fullscreen playback, and clear left rail margin on <html>
     document.addEventListener("fullscreenchange", () => {
-      host.toggleAttribute("data-fullscreen", Boolean(document.fullscreenElement));
+      const isFs = Boolean(document.fullscreenElement);
+      host.toggleAttribute("data-fullscreen", isFs);
+      if (document.documentElement) {
+        document.documentElement.toggleAttribute("data-ytd-fullscreen", isFs);
+      }
     });
 
     return {
@@ -909,9 +1145,11 @@
         drawModeBadges();
         if (!scrim.hidden) drawList();
         if (!ghostScrim.hidden) drawGhostHistory();
+        if (!classScrim.hidden) drawClassPanel();
       },
       updateBadges(status) {
         drawModeBadges(status);
+        if (!classScrim.hidden) drawClassPanel();
       },
       route() {
         drawRail();
@@ -920,6 +1158,8 @@
       open,
       close,
       openGhostHistory,
+      openClassPanel,
+      openClassCompletePrompt,
       toast,
     };
   }
@@ -1096,6 +1336,124 @@
       transition: color 0.08s;
     }
     .foot-link:hover { color: var(--ytd-ink); }
+
+    /* ---------- Class Mode Panel & Completion Prompt ---------- */
+    .class-scrim,
+    .done-scrim {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      background: color-mix(in srgb, var(--ytd-bg, #0d0d0d) 55%, transparent);
+      backdrop-filter: blur(3px);
+      -webkit-backdrop-filter: blur(3px);
+      animation: fade-in 0.14s ease-out;
+    }
+    .class-pal,
+    .done-pal {
+      width: min(440px, calc(100vw - 32px));
+    }
+    .class-bar {
+      justify-content: space-between;
+    }
+    .class-head-title {
+      flex: 1;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--ytd-ink);
+    }
+    .class-close,
+    .done-close {
+      cursor: pointer;
+    }
+    .class-body {
+      padding: 12px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .class-stat-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+    }
+    .class-stat-label { color: var(--ytd-ink-3); }
+    .class-stat-val { color: var(--ytd-ink); font-weight: 500; text-align: right; }
+    .class-progress-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .class-progress-bar {
+      flex: 1;
+      height: 3px;
+      border-radius: 3px;
+      background: var(--ytd-line);
+      overflow: hidden;
+    }
+    .class-progress-bar i {
+      display: block;
+      height: 100%;
+      width: 0%;
+      background: var(--ytd-accent);
+      transition: width 0.2s ease;
+    }
+    .class-progress-pct {
+      font-size: 11.5px;
+      color: var(--ytd-ink-2);
+      font-variant-numeric: tabular-nums;
+    }
+    .hold-btn {
+      all: unset;
+      position: relative;
+      overflow: hidden;
+      cursor: pointer;
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--ytd-line-2);
+      color: var(--ytd-ink-2);
+      font-size: 11.5px;
+      user-select: none;
+    }
+    .hold-btn span {
+      position: relative;
+      z-index: 1;
+    }
+    .hold-fill {
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 0%;
+      background: color-mix(in srgb, var(--ytd-accent) 28%, transparent);
+      pointer-events: none;
+    }
+    .done-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 16px 18px;
+    }
+    .done-btn {
+      all: unset;
+      cursor: pointer;
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--ytd-line-2);
+      color: var(--ytd-ink-2);
+      font-size: 12.5px;
+      transition: background-color 0.08s, color 0.08s;
+    }
+    .done-btn:hover {
+      background: var(--ytd-hover);
+      color: var(--ytd-ink);
+    }
+    .done-btn.primary {
+      background: var(--ytd-ink);
+      color: var(--ytd-bg);
+      border-color: transparent;
+      font-weight: 500;
+    }
 
     /* ---------- Word Rail (x-minimal style) ---------- */
     .rail {

@@ -52,10 +52,11 @@ A lightweight Manifest V3 browser extension to declutter and minimalize YouTube'
 - **On-device Ghost History** — stores private resume positions strictly locally; click the `ghost` corner badge or right-click the player Ghost button to search, resume, remove, or clear entries.
 
 ### Class Mode (adapted from `morphytpatch`)
-- **Global & Single-Video Completion Lock** — lock playback via the popup, `Alt+Shift+C`, the in-player graduation-cap button, or **"Play in Class mode"** in any video's 3-dot menu until the video completes (`>= 98%` or within `3s` of end, or stream ended; auto-unlocks on error). Persists lock & resume timestamp across reloads.
+- **Global, Single-Video & Playlist Completion Lock** — lock playback via the popup, `Alt+Shift+C`, the in-player graduation-cap button, or **"Play in Class mode"** in any video's 3-dot menu until the video completes (`>= 98%` or within `3s` of end, ignoring pre-roll/mid-roll ads, or stream ended; auto-unlocks on error). Syncs lock state across all open YouTube tabs and shows a completion prompt (`next in playlist`, `keep class mode`, `exit class mode`).
+- **Anti-Bypass & Interactive Class Panel** — clicking the corner badge (`class · 42% · 2 skips`) opens the Class status panel with progress bar, skip reset countdown, Pomodoro study timer (`25m / 45m / 60m`), and a deliberate **hold-3s emergency unlock** (also enforced in the popup so you can't casually bypass a lock in 1 click).
 - **Fullscreen Focus Lock** — locks playback into a full-viewport study view until the video finishes, blocking navigation away.
 - **Rolling Forward-Skip Quota & Scrub-Ahead Lock** — blocks large seekbar scrubs (`> 65s`) and number-key (`0–9`) scrubbing, and enforces a rolling forward-skip quota (`0 / 2 / 3 / 5 / 10` per `5m / 10m / 15m / 30m` window) while keeping rewinding free.
-- **Speed Cap & Hold-2x Block** — caps playback speed (`1x / 1.25x / 1.5x`), blocks `Shift+>` speed-up past the cap, and blocks press-and-hold 2x fast-forward.
+- **Speed Cap & Hold-2x Block** — caps playback speed (`1x / 1.25x / 1.5x`), blocks `Shift+>` speed-up past the cap, and blocks press-and-hold mouse/Spacebar 2x fast-forward.
 - **Study Helpers** — Hide Distractions (blocks Shorts routes, hides recommendations, comments, end cards, disables autoplay), Auto-Mute on start, and Auto-Enable Captions.
 
 All settings sync via `chrome.storage.sync`, mirror to `localStorage` for flicker-free first paint at `document_start`, and apply **live** without reloading.

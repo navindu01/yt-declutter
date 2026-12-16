@@ -2,6 +2,7 @@
   "use strict";
 
   const settingsApi = root.YTDeclutter && root.YTDeclutter.settings;
+  const modesApi = root.YTDeclutter && root.YTDeclutter.modes;
   if (!settingsApi) return;
 
   const { DEFAULT_SETTINGS, TUNE_SCHEMA, loadSettings, saveSettings } = settingsApi;
@@ -13,6 +14,10 @@
   const filterInput = document.getElementById("filter-input");
   const changedCountEl = document.getElementById("changed-count");
   const secsEl = document.getElementById("secs");
+  const lockBannerEl = document.getElementById("lock-banner");
+  const lockInfoEl = document.getElementById("lock-info");
+  const holdUnlockBtn = document.getElementById("hold-unlock-btn");
+  const holdUnlockFill = document.getElementById("hold-unlock-fill");
   const listEl = document.getElementById("list");
   const statusEl = document.getElementById("status");
   const resetAllBtn = document.getElementById("reset-all");
@@ -29,6 +34,47 @@
   let activeSection = "all";
   let armedReset = false;
   let statusTimer = 0;
+  let activeClassLock = { locked: false, progressPct: 0, skipsLeft: 0 };
+
+  function loadActiveClassLock() {
+    if (!modesApi || typeof chrome === "undefined" || !chrome.storage || !chrome.storage.local) {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      chrome.storage.local.get(modesApi.CLASS_STATE_STORAGE_KEY, (res) => {
+        const raw = res && res[modesApi.CLASS_STATE_STORAGE_KEY];
+        const engine = new modesApi.ClassModeEngine();
+        if (typeof raw === "string" && raw) {
+          engine.restoreState(raw, Date.now(), Number(currentSettings.classModeSkipWindow) || 10);
+        }
+        const locked = Boolean(
+          currentSettings.enabled &&
+            (currentSettings.classMode || engine.isSingleVideoActive()) &&
+            currentSettings.classModeLockVideo &&
+            engine.isLocked()
+        );
+        activeClassLock = {
+          locked,
+          progressPct: engine.getProgressPercent(),
+          skipsLeft: engine.getRemainingSkips(
+            Date.now(),
+            Number(currentSettings.classModeMaxSkips) || 0,
+            Number(currentSettings.classModeSkipWindow) || 10
+          ),
+        };
+        resolve();
+      });
+    });
+  }
+
+  function renderLockBanner() {
+    if (!lockBannerEl) return;
+    lockBannerEl.hidden = !activeClassLock.locked;
+    if (activeClassLock.locked && lockInfoEl) {
+      const pct = activeClassLock.progressPct > 0 ? ` · ${activeClassLock.progressPct}%` : "";
+      lockInfoEl.textContent = `class locked${pct}`;
+    }
+  }
 
   function esc(str) {
     return String(str || "").replace(/[&<>"]/g, (ch) => ({
@@ -185,16 +231,75 @@
 
   function renderAll() {
     renderHeaderAndFooter();
+    renderLockBanner();
     renderSections();
     renderList();
   }
 
   async function updateSetting(key, value) {
+    // Prevent accidental 1-click bypass of an active Class Mode video lock
+    if (
+      activeClassLock.locked &&
+      ((key === "classMode" && value === false) ||
+        (key === "classModeLockVideo" && value === false) ||
+        (key === "enabled" && value === false))
+    ) {
+      showStatus("locked — hold 3s above to emergency unlock");
+      return;
+    }
     armedReset = false;
     currentSettings = { ...currentSettings, [key]: value };
     renderAll();
     await saveSettings(currentSettings);
     showStatus("saved");
+  }
+
+  // Hold-3s deliberate friction emergency unlock in popup
+  let holdFrame = 0;
+  let holdStart = 0;
+  function cancelPopupHold() {
+    if (holdFrame) {
+      cancelAnimationFrame(holdFrame);
+      holdFrame = 0;
+    }
+    holdStart = 0;
+    if (holdUnlockFill) holdUnlockFill.style.width = "0%";
+  }
+
+  async function completeEmergencyUnlock() {
+    cancelPopupHold();
+    activeClassLock = { locked: false, progressPct: 0, skipsLeft: 0 };
+    if (modesApi && typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
+      chrome.storage.local.set({
+        [modesApi.CLASS_STATE_STORAGE_KEY]: "",
+        [modesApi.CLASS_TIMER_STORAGE_KEY]: 0,
+      });
+    }
+    currentSettings = { ...currentSettings, classMode: false };
+    renderAll();
+    await saveSettings(currentSettings);
+    showStatus("class mode unlocked");
+  }
+
+  if (holdUnlockBtn) {
+    holdUnlockBtn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      if (holdFrame) return;
+      holdStart = performance.now();
+      const step = (now) => {
+        const pct = Math.min(100, ((now - holdStart) / 3000) * 100);
+        if (holdUnlockFill) holdUnlockFill.style.width = `${pct}%`;
+        if (pct >= 100) {
+          void completeEmergencyUnlock();
+          return;
+        }
+        holdFrame = requestAnimationFrame(step);
+      };
+      holdFrame = requestAnimationFrame(step);
+    });
+    holdUnlockBtn.addEventListener("pointerup", cancelPopupHold);
+    holdUnlockBtn.addEventListener("pointerleave", cancelPopupHold);
+    holdUnlockBtn.addEventListener("pointercancel", cancelPopupHold);
   }
 
   if (masterSeg) {
@@ -254,8 +359,9 @@
     });
   }
 
-  loadSettings().then((loaded) => {
+  loadSettings().then(async (loaded) => {
     currentSettings = { ...loaded };
+    await loadActiveClassLock();
     renderAll();
   });
 })(typeof globalThis !== "undefined" ? globalThis : window);

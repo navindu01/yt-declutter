@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "YT Declutter",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Declutter YouTube's sidebar and top bar for a cleaner, distraction-free experience.",
   "permissions": ["storage", "declarativeNetRequest", "alarms"],
   "host_permissions": [

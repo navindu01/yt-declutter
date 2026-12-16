@@ -12,6 +12,7 @@
     sidebarActiveStyle: Object.freeze(["dot", "bar", "bright", "pill"]),
     channelBanner: Object.freeze(["full", "slim", "off"]),
     ghostTimer: Object.freeze(["off", "15", "30", "60"]),
+    classModeTimer: Object.freeze(["off", "25", "45", "60"]),
     classModeMaxSpeed: Object.freeze(["unlimited", "1", "1.25", "1.5"]),
     classModeMaxSkips: Object.freeze(["0", "2", "3", "5", "10"]),
     classModeSkipWindow: Object.freeze(["5", "10", "15", "30"]),
@@ -87,7 +88,9 @@
 
     // Class mode (adapted from morphytpatch ClassModePatch)
     classMode: false,
+    classModeTimer: "off",
     classModeLockVideo: true,
+    classModePlaylistLock: true,
     classModeFullscreenOnly: false,
     classModePlayerButton: true,
     classModeMaxSpeed: "1.5",
@@ -162,7 +165,9 @@
     ghostIndicator: "data-ytd-ghost-indicator",
 
     classMode: "data-ytd-class-mode",
+    classModeTimer: "data-ytd-class-timer",
     classModeLockVideo: "data-ytd-class-lock-video",
+    classModePlaylistLock: "data-ytd-class-playlist-lock",
     classModeFullscreenOnly: "data-ytd-class-fullscreen-only",
     classModePlayerButton: "data-ytd-class-player-btn",
     classModeMaxSpeed: "data-ytd-class-max-speed",
@@ -571,10 +576,25 @@
     },
     {
       section: "class",
+      key: "classModeTimer",
+      label: "study session timer",
+      options: CHOICES.classModeTimer,
+      show: { off: "off", "25": "25m", "45": "45m", "60": "60m" },
+      note: "auto-turn off class mode after a focused pomodoro block",
+    },
+    {
+      section: "class",
       key: "classModeLockVideo",
       label: "lock until finished",
       options: ONOFF,
       note: "block switching videos until the current video completes",
+    },
+    {
+      section: "class",
+      key: "classModePlaylistLock",
+      label: "playlist / course lock",
+      options: ONOFF,
+      note: "allow moving to the next lecture in the same playlist once finished",
     },
     {
       section: "class",

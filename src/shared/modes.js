@@ -102,12 +102,14 @@
     resetAll() {
       this.lockedVideoId = null;
       this.lockedIsLive = false;
+      this.lockedPlaylistId = null;
       this.singleVideoId = null;
       this.trackedVideoId = null;
       this.timeInitialized = false;
       this.lastObservedTimeMs = 0;
       this.lastObservedWallMs = 0;
       this.maxAllowedTimeMs = 0;
+      this.lastVideoLengthMs = 0;
       this.lastSnapBackWallMs = -10000;
       this.lockedResumeTimeMs = 0;
       this.skipTimestampsMs = [];
@@ -118,6 +120,21 @@
       this.lockedIsLive = false;
       this.singleVideoId = null;
       this.lockedResumeTimeMs = 0;
+      this.lastVideoLengthMs = 0;
+    }
+
+    getLockedPlaylistId() {
+      return this.lockedPlaylistId;
+    }
+
+    setLockedPlaylistId(playlistId) {
+      this.lockedPlaylistId = playlistId || null;
+    }
+
+    getProgressPercent() {
+      if (!this.isLocked() || this.lockedIsLive || this.lastVideoLengthMs <= 0) return 0;
+      const watched = Math.max(this.lockedResumeTimeMs, this.maxAllowedTimeMs);
+      return Math.max(0, Math.min(100, Math.round((watched / this.lastVideoLengthMs) * 100)));
     }
 
     startSingleVideoMode(videoId, isLive) {
@@ -223,7 +240,12 @@
 
     serializeState(nowEpochMs, windowMinutes) {
       this.pruneExpiredSkips(nowEpochMs, windowMinutesToMs(windowMinutes));
-      if (!this.isLocked() && !this.isSingleVideoActive() && this.skipTimestampsMs.length === 0) {
+      if (
+        !this.isLocked() &&
+        !this.isSingleVideoActive() &&
+        !this.lockedPlaylistId &&
+        this.skipTimestampsMs.length === 0
+      ) {
         return "";
       }
       const resumeMs =
@@ -233,18 +255,24 @@
             : this.lockedResumeTimeMs
           : 0;
       return [
-        "v2",
+        "v3",
         Math.trunc(nowEpochMs),
         this.lockedVideoId || "",
         this.lockedIsLive ? "1" : "0",
         this.singleVideoId || "",
         this.skipTimestampsMs.join(","),
         Math.max(0, Math.trunc(resumeMs)),
+        this.lockedPlaylistId || "",
+        Math.max(0, Math.trunc(this.lastVideoLengthMs || 0)),
       ].join("|");
     }
 
     restoreState(serialized, nowEpochMs, windowMinutes) {
-      if (!serialized || typeof serialized !== "string" || !serialized.startsWith("v2|")) {
+      if (
+        !serialized ||
+        typeof serialized !== "string" ||
+        (!serialized.startsWith("v2|") && !serialized.startsWith("v3|"))
+      ) {
         return;
       }
       const parts = serialized.split("|");
@@ -254,13 +282,9 @@
       if (!Number.isFinite(savedAtMs) || savedAtMs <= 0 || nowEpochMs < savedAtMs || nowEpochMs - savedAtMs > PERSISTED_LOCK_TTL_MS) {
         return;
       }
-      if (parts[2]) {
-        this.lockedVideoId = parts[2];
-        this.lockedIsLive = parts[3] === "1";
-      }
-      if (parts[4]) {
-        this.singleVideoId = parts[4];
-      }
+      this.lockedVideoId = parts[2] || null;
+      this.lockedIsLive = Boolean(parts[2]) && parts[3] === "1";
+      this.singleVideoId = parts[4] || null;
       const windowMs = windowMinutesToMs(windowMinutes);
       this.skipTimestampsMs = [];
       if (parts[5]) {
@@ -273,6 +297,9 @@
       }
       const resume = parts.length >= 7 ? Number(parts[6]) : 0;
       this.lockedResumeTimeMs = Number.isFinite(resume) && resume > 0 ? resume : 0;
+      this.lockedPlaylistId = parts.length >= 8 && parts[7] ? parts[7] : null;
+      const len = parts.length >= 9 ? Number(parts[8]) : 0;
+      this.lastVideoLengthMs = Number.isFinite(len) && len > 0 ? len : 0;
     }
 
     onVideoTimeTick({
@@ -302,6 +329,10 @@
 
       if (!videoId || videoTimeMs < 0) {
         return makeDecision(DecisionType.NORMAL);
+      }
+
+      if (videoLengthMs > 0 && !isLive) {
+        this.lastVideoLengthMs = videoLengthMs;
       }
 
       if (enforceVideoLock) {
@@ -432,6 +463,8 @@
   const GHOST_HISTORY_STORAGE_KEY = "ytDeclutterGhostHistory";
   const GHOST_CHANNELS_STORAGE_KEY = "ytDeclutterGhostChannels";
   const GHOST_TIMER_STORAGE_KEY = "ytDeclutterGhostUntilMs";
+  const CLASS_STATE_STORAGE_KEY = "ytDeclutterClassState";
+  const CLASS_TIMER_STORAGE_KEY = "ytDeclutterClassUntilMs";
   const CLASS_STATE_LOCAL_KEY = "__yt_declutter_class_state_v2__";
   const MAX_GHOST_HISTORY = 100;
 
@@ -558,12 +591,25 @@
     }
   }
 
+  function extractPlaylistIdFromUrl(urlString) {
+    if (!urlString || typeof urlString !== "string") return null;
+    try {
+      const url = new URL(urlString, "https://www.youtube.com");
+      const list = url.searchParams.get("list");
+      return list && /^[A-Za-z0-9_-]{2,64}$/.test(list) ? list : null;
+    } catch {
+      return null;
+    }
+  }
+
   const api = {
     DecisionType,
     ClassModeEngine,
     GHOST_HISTORY_STORAGE_KEY,
     GHOST_CHANNELS_STORAGE_KEY,
     GHOST_TIMER_STORAGE_KEY,
+    CLASS_STATE_STORAGE_KEY,
+    CLASS_TIMER_STORAGE_KEY,
     CLASS_STATE_LOCAL_KEY,
     MAX_GHOST_HISTORY,
     clampMaxSkips,
@@ -584,6 +630,7 @@
     matchesGhostChannel,
     formatDurationShort,
     extractVideoIdFromUrl,
+    extractPlaylistIdFromUrl,
   };
 
   root.YTDeclutter = Object.assign(root.YTDeclutter || {}, { modes: api });

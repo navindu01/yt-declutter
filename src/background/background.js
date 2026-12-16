@@ -5,6 +5,7 @@
     "https://suggestqueries-clients6.youtube.com/complete/search?client=youtube&ds=yt&q=";
   const STORAGE_KEY = "ytDeclutterSettings";
   const GHOST_TIMER_KEY = "ytDeclutterGhostUntilMs";
+  const CLASS_TIMER_KEY = "ytDeclutterClassUntilMs";
   const MAX_CACHE = 80;
   const cache = new Map();
 
@@ -40,6 +41,7 @@
   const GLOBAL_RULE_BASE = 1001;
   const TAB_RULE_BASE = 2001;
   const GHOST_ALARM_NAME = "ytd-ghost-timer-expire";
+  const CLASS_ALARM_NAME = "ytd-class-timer-expire";
 
   const ghostTabIds = new Set();
 
@@ -147,6 +149,37 @@
         chrome.alarms.create(GHOST_ALARM_NAME, { when: untilMs });
       } else {
         chrome.alarms.clear(GHOST_ALARM_NAME);
+      }
+    }
+  }
+
+  async function writeClassUntilMs(untilMs) {
+    if (typeof chrome === "undefined" || !chrome.storage || !chrome.storage.local) return;
+    await new Promise((resolve) => {
+      chrome.storage.local.set({ [CLASS_TIMER_KEY]: Math.max(0, untilMs) }, resolve);
+    });
+    if (chrome.alarms) {
+      if (untilMs > Date.now()) {
+        chrome.alarms.create(CLASS_ALARM_NAME, { when: untilMs });
+      } else {
+        chrome.alarms.clear(CLASS_ALARM_NAME);
+      }
+    }
+  }
+
+  async function expireClassTimerIfNeeded() {
+    if (typeof chrome === "undefined" || !chrome.storage || !chrome.storage.local) return;
+    const untilMs = await new Promise((resolve) => {
+      chrome.storage.local.get(CLASS_TIMER_KEY, (res) => {
+        const val = Number(res && res[CLASS_TIMER_KEY]);
+        resolve(Number.isFinite(val) && val > 0 ? val : 0);
+      });
+    });
+    if (untilMs > 0 && Date.now() >= untilMs) {
+      await writeClassUntilMs(0);
+      const raw = await readStoredSettings();
+      if (raw.classMode && chrome.storage.sync) {
+        chrome.storage.sync.set({ [STORAGE_KEY]: { ...raw, classMode: false } });
       }
     }
   }
@@ -276,6 +309,10 @@
       const timerChangedWhileOn = Boolean(next.ghostMode) && prev.ghostTimer !== next.ghostTimer;
       const turnedOff = Boolean(prev.ghostMode) && !next.ghostMode;
 
+      const classTurnedOn = !prev.classMode && Boolean(next.classMode);
+      const classTimerChangedWhileOn = Boolean(next.classMode) && prev.classModeTimer !== next.classModeTimer;
+      const classTurnedOff = Boolean(prev.classMode) && !next.classMode;
+
       const handleTimer = async () => {
         if (turnedOff || !next.ghostMode) {
           await writeGhostUntilMs(0);
@@ -287,6 +324,18 @@
             await writeGhostUntilMs(0);
           }
         }
+
+        if (classTurnedOff || !next.classMode) {
+          await writeClassUntilMs(0);
+        } else if (classTurnedOn || classTimerChangedWhileOn) {
+          const mins = Number(next.classModeTimer);
+          if (Number.isFinite(mins) && mins > 0) {
+            await writeClassUntilMs(Date.now() + mins * 60 * 1000);
+          } else {
+            await writeClassUntilMs(0);
+          }
+        }
+
         await syncGhostDnrState(next);
       };
 
@@ -298,6 +347,8 @@
     chrome.alarms.onAlarm.addListener((alarm) => {
       if (alarm && alarm.name === GHOST_ALARM_NAME) {
         void syncGhostDnrState();
+      } else if (alarm && alarm.name === CLASS_ALARM_NAME) {
+        void expireClassTimerIfNeeded();
       }
     });
   }
